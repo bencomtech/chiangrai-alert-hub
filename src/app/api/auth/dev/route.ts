@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
      VALUES ($1, $2, $3, $4)
      ON CONFLICT (line_user_id) DO UPDATE SET last_login_at = now()
      RETURNING id, role`,
-    [`dev-${role}`, names[role], role, role === 'officer' ? 'แม่สรวย' : null],
+    [`dev-${role}`, names[role], role, role === 'officer' ? 'เมืองเชียงราย' : null],
   );
   await startSession(rows[0].id);
   return NextResponse.json({ redirect: (rows[0].role === 'citizen' && safeNext(next)) || homeFor(rows[0].role) });

@@ -1,4 +1,4 @@
-# Mae Suai Alert & Action Hub (MVP Spec for GitHub Copilot)
+# Chiang Rai Alert Hub (MVP Spec, เดิมเริ่มจากนำร่อง อ.แม่สรวย ปัจจุบันครอบคลุมทั้งจังหวัด)
 
 ## 1. Purpose & Context
 - **Target Area:** อำเภอแม่สรวย จ.เชียงราย (โฟกัสบริบทจริง: ต.วาวี/ดอยช้าง, ต.แม่สรวย/เขื่อนแม่สรวย, ต.ศรีถ้อย, ต.ท่าก๊อ)

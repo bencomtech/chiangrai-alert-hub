@@ -37,7 +37,7 @@ export function inProvince(lat: number, lng: number) {
 }
 
 export function nearestDistrict(lat: number, lng: number): { name: string; distanceKm: number } {
-  let best = { name: 'แม่สรวย', distanceKm: Infinity };
+  let best = { name: 'เมืองเชียงราย', distanceKm: Infinity };
   for (const [name, c] of Object.entries(DISTRICTS)) {
     const d = distanceKm([lat, lng], c);
     if (d < best.distanceKm) best = { name, distanceKm: d };
