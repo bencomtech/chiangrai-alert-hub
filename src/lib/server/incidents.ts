@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { nearestTambon } from '@/lib/geo';
 import { db } from './db';
 import { HttpError } from './guard';
+import { notifyOfficers, notifyUser } from './notify';
 import type { Incident, IncidentType, RiskLevel, SessionUser } from '@/types/incident';
 
 const TYPE_TITLE: Record<IncidentType, string> = {
@@ -163,6 +164,11 @@ export async function createCitizenIncident(
       [rows[0].id, user.id, input.lat, input.lng, evidence],
     );
     await client.query('COMMIT');
+    await notifyOfficers(
+      district,
+      subdistrict,
+      `🚨 มีผู้แจ้งเหตุใหม่: ${TYPE_TITLE[input.type]} ต.${subdistrict} อ.${district}`,
+    );
     return rows[0].id as string;
   } catch (e) {
     await client.query('ROLLBACK');
@@ -188,7 +194,7 @@ export async function acceptIncident(user: SessionUser, id: string) {
   try {
     await client.query('BEGIN');
     const upd = await client.query(
-      `UPDATE incidents SET status='accepted', assigned_to=$2, accepted_at=now() WHERE id=$1 AND status='pending' RETURNING lat, lng`,
+      `UPDATE incidents SET status='accepted', assigned_to=$2, accepted_at=now() WHERE id=$1 AND status='pending' RETURNING lat, lng, code, reported_by`,
       [id, user.id],
     );
     if (!upd.rows[0]) throw new HttpError(409, 'งานนี้ถูกรับไปแล้ว');
@@ -197,6 +203,7 @@ export async function acceptIncident(user: SessionUser, id: string) {
       user.id,
     ]);
     await client.query('COMMIT');
+    await notifyUser(upd.rows[0].reported_by, `✅ เจ้าหน้าที่รับเรื่อง ${upd.rows[0].code} ของคุณแล้ว และกำลังดำเนินการ`);
   } catch (e) {
     await client.query('ROLLBACK');
     throw e;
@@ -225,7 +232,7 @@ export async function resolveIncident(
   try {
     await client.query('BEGIN');
     const upd = await client.query(
-      `UPDATE incidents SET status='resolved', resolved_at=now(), evidence_file=$2 WHERE id=$1 AND status='accepted' RETURNING id`,
+      `UPDATE incidents SET status='resolved', resolved_at=now(), evidence_file=$2 WHERE id=$1 AND status='accepted' RETURNING id, code, reported_by`,
       [id, evidence],
     );
     if (!upd.rows[0]) throw new HttpError(409, 'ต้องรับงานก่อนจึงจะปิดงานได้');
@@ -234,6 +241,7 @@ export async function resolveIncident(
       [id, user.id, note.slice(0, 500) || null, where.lat, where.lng, evidence],
     );
     await client.query('COMMIT');
+    await notifyUser(upd.rows[0].reported_by, `🏁 เรื่อง ${upd.rows[0].code} ที่คุณแจ้งได้รับการแก้ไขเรียบร้อยแล้ว ขอบคุณที่ช่วยแจ้งเหตุ`);
   } catch (e) {
     await client.query('ROLLBACK');
     throw e;

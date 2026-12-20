@@ -4,6 +4,7 @@ import path from 'node:path';
 import tls from 'node:tls';
 import { PROVINCE_BBOX, inProvince, nearestTambon } from '@/lib/geo';
 import { db } from './db';
+import { notifyOfficers } from './notify';
 import { fetchLatestPcdReport } from './pcdRivers';
 import type { RiskLevel } from '@/types/incident';
 
@@ -141,7 +142,7 @@ async function ingestThaiWater() {
       const res = await db.query(
         `INSERT INTO incidents (type, title, district, subdistrict, lat, lng, risk_level, source, source_ref, description)
          VALUES ('flood',$1,$2,$3,$4,$5,$6,'สถานีวัดระดับน้ำ ThaiWater',$7,$8)
-         ON CONFLICT (source_ref) DO NOTHING`,
+         ON CONFLICT (source_ref) DO NOTHING RETURNING id`,
         [
           `ระดับน้ำสูง ${name}`,
           district,
@@ -154,6 +155,13 @@ async function ingestThaiWater() {
         ],
       );
       created += res.rowCount ?? 0;
+      if (res.rowCount) {
+        await notifyOfficers(
+          district,
+          sub,
+          `🌊 ${lvl === 'high' ? 'น้ำล้นตลิ่ง' : 'ระดับน้ำสูง'}: สถานี${name} ต.${sub} อ.${district}`,
+        );
+      }
     }
   }
   return `${n} สถานีวัดน้ำ, สร้างงานใหม่ ${created}`;
@@ -172,6 +180,7 @@ async function ingestFirms() {
   const cols = head.split(',');
   const idx = (c: string) => cols.indexOf(c);
   let created = 0;
+  const byTambon = new Map<string, { district: string; sub: string; n: number }>();
   const confRank = (l: string) => ({ h: 0, n: 1 })[l.split(',')[cols.indexOf('confidence')] as 'h' | 'n'] ?? 2;
   for (const line of lines.sort((x, y) => confRank(x) - confRank(y)).slice(0, 500)) {
     const f = line.split(',');
@@ -203,6 +212,16 @@ async function ingestFirms() {
       ],
     );
     created += r.rowCount ?? 0;
+    if (r.rowCount) {
+      const k = `${district}/${sub}`;
+      const cur = byTambon.get(k) ?? { district, sub, n: 0 };
+      cur.n += 1;
+      byTambon.set(k, cur);
+    }
+  }
+  // One summary per tambon keeps LINE message volume low in burning season
+  for (const t of byTambon.values()) {
+    await notifyOfficers(t.district, t.sub, `🔥 พบจุดความร้อนใหม่ ${t.n} จุด ต.${t.sub} อ.${t.district}`);
   }
   return `จุดความร้อนใหม่ ${created}`;
 }
