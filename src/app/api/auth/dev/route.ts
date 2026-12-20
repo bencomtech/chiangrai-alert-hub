@@ -40,5 +40,5 @@ export async function POST(req: NextRequest) {
     );
   }
   await startSession(rows[0].id);
-  return NextResponse.json({ redirect: (rows[0].role === 'citizen' && safeNext(next)) || homeFor(rows[0].role) });
+  return NextResponse.json({ redirect: safeNext(next) ?? homeFor(rows[0].role) });
 }

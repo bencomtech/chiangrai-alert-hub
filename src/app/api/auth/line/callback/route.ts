@@ -50,5 +50,5 @@ export const GET = handle(async (req: NextRequest) => {
     pictureUrl: profile.pictureUrl,
   });
   await startSession(user.id);
-  return NextResponse.redirect(new URL(user.role === 'citizen' && next ? next : homeFor(user.role), process.env.APP_BASE_URL));
+  return NextResponse.redirect(new URL(next ?? homeFor(user.role), process.env.APP_BASE_URL));
 });

@@ -19,5 +19,5 @@ export const POST = handle(async (req: NextRequest) => {
   const user = await upsertLineUser({ lineUserId: p.sub, displayName: p.name ?? 'ผู้ใช้ LINE', pictureUrl: p.picture });
   await startSession(user.id);
   const target = safeNext(next);
-  return NextResponse.json({ redirect: user.role === 'citizen' && target ? target : homeFor(user.role) });
+  return NextResponse.json({ redirect: target ?? homeFor(user.role) });
 });

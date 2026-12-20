@@ -1,35 +1,40 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 const LIFF_ID = process.env.NEXT_PUBLIC_LIFF_ID ?? '2013296930-P2bXusfw';
 
-function LiffEntry() {
-  const params = useSearchParams();
+export default function LiffPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     (async () => {
       try {
         const { default: liff } = await import('@line/liff');
         await liff.init({ liffId: LIFF_ID });
+        if (cancelled) return;
         if (!liff.isLoggedIn()) return liff.login({ redirectUri: window.location.href });
         const idToken = liff.getIDToken();
         if (!idToken) throw new Error('ไม่พบข้อมูลจาก LINE');
+        // Read ?next= after liff.init() because the LIFF SDK restores liff.state into window.location.search
+        const next = new URLSearchParams(window.location.search).get('next');
         const res = await fetch('/api/auth/liff', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken, next: params.get('next') }),
+          body: JSON.stringify({ idToken, next }),
         });
         const body = (await res.json()) as { redirect?: string; error?: string };
         if (!res.ok || !body.redirect) throw new Error(body.error ?? 'เข้าสู่ระบบไม่สำเร็จ');
         window.location.replace(body.redirect);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'เข้าสู่ระบบไม่สำเร็จ');
+        if (!cancelled) setError(e instanceof Error ? e.message : 'เข้าสู่ระบบไม่สำเร็จ');
       }
     })();
-  }, [params]);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
@@ -45,13 +50,5 @@ function LiffEntry() {
         </>
       )}
     </div>
-  );
-}
-
-export default function LiffPage() {
-  return (
-    <Suspense>
-      <LiffEntry />
-    </Suspense>
   );
 }

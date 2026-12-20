@@ -71,7 +71,9 @@ export function lineConfigured() {
 
 // Only same-site relative paths are allowed as post-login destinations
 export function safeNext(v: string | null | undefined) {
-  return v && v.startsWith('/') && !v.startsWith('//') && !v.startsWith('/\\') ? v : null;
+  return v && v.startsWith('/') && !v.startsWith('//') && !v.startsWith('/\\') && !/^\/(login|liff)(\/|\?|$)/.test(v)
+    ? v
+    : null;
 }
 
 // Test login needs an explicit opt-in and is impossible in production or once LINE is configured

@@ -14,7 +14,7 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
   const user = await getCurrentUser();
   const { error, next: rawNext } = await searchParams;
   const next = safeNext(typeof rawNext === 'string' ? rawNext : null);
-  if (user) redirect(user.role === 'citizen' && next ? next : homeFor(user.role));
+  if (user) redirect(next ?? homeFor(user.role));
   const message = typeof error === 'string' ? (ERRORS[error] ?? 'เข้าสู่ระบบไม่สำเร็จ') : null;
   const line = lineConfigured();
   const dev = devLoginEnabled();
