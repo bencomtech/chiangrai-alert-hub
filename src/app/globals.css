@@ -158,3 +158,12 @@ button:not(:disabled):active {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* iOS Safari zooms into form fields below 16px */
+@media (max-width: 768px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
