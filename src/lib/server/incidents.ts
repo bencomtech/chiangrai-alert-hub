@@ -1,0 +1,230 @@
+import { randomUUID } from 'node:crypto';
+import { inDistrict, nearestSubdistrict } from '@/lib/geo';
+import { db } from './db';
+import { HttpError } from './guard';
+import type { Incident, IncidentType, RiskLevel, SessionUser } from '@/types/incident';
+
+const TYPE_TITLE: Record<IncidentType, string> = {
+  hotspot: 'พบไฟ/ควัน',
+  water_quality: 'น้ำผิดปกติ',
+  flood: 'น้ำหลาก/น้ำท่วม',
+};
+
+const SELECT = `
+  SELECT i.*, a.display_name AS assignee_name
+  FROM incidents i LEFT JOIN users a ON a.id = i.assigned_to`;
+
+interface Row {
+  id: string;
+  code: string;
+  type: IncidentType;
+  title: string;
+  subdistrict: string;
+  lat: number;
+  lng: number;
+  risk_level: RiskLevel;
+  source: string;
+  status: Incident['status'];
+  description: string;
+  reported_at: Date;
+  accepted_at: Date | null;
+  resolved_at: Date | null;
+  evidence_file: string | null;
+  assignee_name: string | null;
+  reported_by: string | null;
+}
+
+function toIncident(r: Row, userId?: string): Incident {
+  return {
+    id: r.id,
+    code: r.code,
+    type: r.type,
+    title: r.title,
+    subdistrict: r.subdistrict,
+    coordinates: [r.lat, r.lng],
+    riskLevel: r.risk_level,
+    source: r.source,
+    assignedTo: r.assignee_name ?? `ทีม ต.${r.subdistrict}`,
+    status: r.status,
+    description: r.description,
+    reportedAt: r.reported_at.toISOString(),
+    acceptedAt: r.accepted_at?.toISOString(),
+    resolvedAt: r.resolved_at?.toISOString(),
+    evidenceImage: r.evidence_file ? `/api/files/${r.evidence_file}` : undefined,
+    mine: userId ? r.reported_by === userId : undefined,
+  };
+}
+
+// Public/citizen view: unverified citizen reports stay hidden until an officer accepts them
+// (except the reporter's own), and free text, assignee and evidence photos are never exposed.
+export async function listPublicIncidents(user: SessionUser | null): Promise<Incident[]> {
+  const { rows } = await db.query<Row>(
+    `${SELECT} WHERE (i.reported_by IS NULL OR i.status <> 'pending' OR i.reported_by = $1)
+     ORDER BY (i.status = 'resolved'), i.reported_at DESC LIMIT 200`,
+    [user?.id ?? null],
+  );
+  // Citizen reports are blurred to ~1 km so a pin cannot reveal the reporter's home
+  const blur = (n: number) => Math.round(n * 100) / 100;
+  return rows.map((r) => ({
+    ...toIncident(r, user?.id),
+    coordinates: (r.reported_by ? [blur(r.lat), blur(r.lng)] : [r.lat, r.lng]) as [number, number],
+    description: '',
+    assignedTo: '',
+    evidenceImage: undefined,
+  }));
+}
+
+export async function listIncidents(user: SessionUser): Promise<Incident[]> {
+  const scoped = user.role === 'officer' && user.subdistrict;
+  const { rows } = await db.query<Row>(
+    `${SELECT} ${scoped ? 'WHERE i.subdistrict = $1' : ''} ORDER BY (i.status = 'resolved'), i.reported_at DESC LIMIT 500`,
+    scoped ? [user.subdistrict] : [],
+  );
+  return rows.map((r) => toIncident(r, user.id));
+}
+
+const MAGIC: [string, number[], string][] = [
+  ['jpg', [0xff, 0xd8, 0xff], 'image/jpeg'],
+  ['png', [0x89, 0x50, 0x4e, 0x47], 'image/png'],
+  ['webp', [0x52, 0x49, 0x46, 0x46], 'image/webp'],
+];
+
+export async function saveImage(file: File): Promise<string> {
+  if (file.size > 8 * 1024 * 1024) throw new HttpError(400, 'ไฟล์รูปใหญ่เกิน 8 MB');
+  const buf = Buffer.from(await file.arrayBuffer());
+  const kind = MAGIC.find(([, sig]) => sig.every((b, idx) => buf[idx] === b));
+  if (!kind) throw new HttpError(400, 'รองรับเฉพาะไฟล์รูป JPG, PNG, WebP');
+  const name = `${randomUUID()}.${kind[0]}`;
+  await db.query('INSERT INTO uploads (name, data) VALUES ($1, $2)', [name, buf]);
+  return name;
+}
+
+export async function readImage(name: string) {
+  if (!/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(name)) throw new HttpError(404, 'ไม่พบไฟล์');
+  const ext = name.split('.')[1];
+  const type = MAGIC.find(([e]) => e === ext)![2];
+  const { rows } = await db.query('SELECT data FROM uploads WHERE name = $1', [name]);
+  if (!rows[0]) throw new HttpError(404, 'ไม่พบไฟล์');
+  return { data: rows[0].data as Buffer, type };
+}
+
+export async function createCitizenIncident(
+  user: SessionUser,
+  input: { type: IncidentType; lat: number; lng: number; description: string },
+  photo: File | null,
+) {
+  if (!(input.type in TYPE_TITLE)) throw new HttpError(400, 'ประเภทเหตุไม่ถูกต้อง');
+  if (!Number.isFinite(input.lat) || !Number.isFinite(input.lng) || !inDistrict(input.lat, input.lng)) {
+    throw new HttpError(400, 'ตำแหน่งอยู่นอกพื้นที่อำเภอแม่สรวย');
+  }
+  const description = input.description.trim().slice(0, 1000);
+  if (description.length < 5) throw new HttpError(400, 'กรุณาอธิบายเหตุอย่างน้อยเล็กน้อย');
+
+  const recent = await db.query(
+    `SELECT count(*)::int AS n FROM incidents WHERE reported_by = $1 AND reported_at > now() - interval '1 hour'`,
+    [user.id],
+  );
+  if (recent.rows[0].n >= 5) throw new HttpError(429, 'แจ้งเหตุถี่เกินไป กรุณารอสักครู่');
+
+  const evidence = photo ? await saveImage(photo) : null;
+  const subdistrict = nearestSubdistrict(input.lat, input.lng);
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `INSERT INTO incidents (type, title, subdistrict, lat, lng, risk_level, source, description, reported_by, evidence_file)
+       VALUES ($1,$2,$3,$4,$5,'medium','ประชาชนแจ้งเหตุ',$6,$7,$8) RETURNING id`,
+      [
+        input.type,
+        `${TYPE_TITLE[input.type]} ที่ ต.${subdistrict}`,
+        subdistrict,
+        input.lat,
+        input.lng,
+        description,
+        user.id,
+        evidence,
+      ],
+    );
+    await client.query(
+      `INSERT INTO incident_events (incident_id, actor_id, action, lat, lng, evidence_file) VALUES ($1,$2,'created',$3,$4,$5)`,
+      [rows[0].id, user.id, input.lat, input.lng, evidence],
+    );
+    await client.query('COMMIT');
+    return rows[0].id as string;
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+function assertCanWork(user: SessionUser, subdistrict: string) {
+  if (user.role === 'admin') return;
+  if (user.role !== 'officer') throw new HttpError(403, 'ไม่มีสิทธิ์');
+  if (user.subdistrict && user.subdistrict !== subdistrict) {
+    throw new HttpError(403, 'งานนี้อยู่นอกตำบลที่รับผิดชอบ');
+  }
+}
+
+export async function acceptIncident(user: SessionUser, id: string) {
+  const found = await db.query('SELECT subdistrict FROM incidents WHERE id = $1', [id]);
+  if (!found.rows[0]) throw new HttpError(404, 'ไม่พบงาน');
+  assertCanWork(user, found.rows[0].subdistrict);
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const upd = await client.query(
+      `UPDATE incidents SET status='accepted', assigned_to=$2, accepted_at=now() WHERE id=$1 AND status='pending' RETURNING lat, lng`,
+      [id, user.id],
+    );
+    if (!upd.rows[0]) throw new HttpError(409, 'งานนี้ถูกรับไปแล้ว');
+    await client.query(`INSERT INTO incident_events (incident_id, actor_id, action) VALUES ($1,$2,'accepted')`, [
+      id,
+      user.id,
+    ]);
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+export async function resolveIncident(
+  user: SessionUser,
+  id: string,
+  photo: File | null,
+  where: { lat: number | null; lng: number | null },
+  note: string,
+) {
+  if (!photo) throw new HttpError(400, 'ต้องแนบรูปถ่ายหน้างานเพื่อปิดงาน');
+  const found = await db.query('SELECT subdistrict, assigned_to, status FROM incidents WHERE id = $1', [id]);
+  const inc = found.rows[0];
+  if (!inc) throw new HttpError(404, 'ไม่พบงาน');
+  assertCanWork(user, inc.subdistrict);
+  if (user.role === 'officer' && inc.assigned_to !== user.id) {
+    throw new HttpError(403, 'ต้องเป็นผู้รับงานนี้เท่านั้นจึงจะปิดงานได้');
+  }
+  const evidence = await saveImage(photo);
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const upd = await client.query(
+      `UPDATE incidents SET status='resolved', resolved_at=now(), evidence_file=$2 WHERE id=$1 AND status='accepted' RETURNING id`,
+      [id, evidence],
+    );
+    if (!upd.rows[0]) throw new HttpError(409, 'ต้องรับงานก่อนจึงจะปิดงานได้');
+    await client.query(
+      `INSERT INTO incident_events (incident_id, actor_id, action, note, lat, lng, evidence_file) VALUES ($1,$2,'resolved',$3,$4,$5,$6)`,
+      [id, user.id, note.slice(0, 500) || null, where.lat, where.lng, evidence],
+    );
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}

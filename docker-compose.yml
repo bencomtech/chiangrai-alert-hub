@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: maesuai-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: maesuai
+      POSTGRES_PASSWORD: maesuai_dev
+      POSTGRES_DB: maesuai
+    ports:
+      - "5433:5432"
+    volumes:
+      - maesuai-pgdata:/var/lib/postgresql/data
+
+volumes:
+  maesuai-pgdata:

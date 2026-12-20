@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --color-navy-950: #071428;
+  --color-navy-900: #0b1f3a;
+  --color-navy-800: #13304f;
+  --color-navy-700: #1c426b;
+  --color-brand: #2563eb;
+}
+
+body {
+  font-family: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  background: #f1f5f9;
+  color: #0f172a;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Map markers */
+.ms-marker {
+  background: transparent;
+  border: 0;
+}
+.ms-pin {
+  position: relative;
+  display: flex;
+  height: 34px;
+  width: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 3px solid #fff;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+}
+.ms-pin svg {
+  width: 16px;
+  height: 16px;
+}
+.ms-pin.pulse::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  opacity: 0;
+  animation: ms-pulse 1.8s ease-out infinite;
+}
+@keyframes ms-pulse {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+.leaflet-container {
+  font-family: var(--font-plex), sans-serif;
+  background: #e8eef5;
+  /* Keep Leaflet's high z-index panes/controls from covering sticky bars and sheets */
+  isolation: isolate;
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
+}
+.leaflet-popup-content {
+  margin: 12px 14px;
+}
+.leaflet-control-zoom {
+  border: 0 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+}
+.leaflet-control-attribution {
+  font-size: 10px !important;
+}
+
+.leaflet-tile-pane {
+  filter: saturate(0.55) contrast(0.95) brightness(1.04);
+}
