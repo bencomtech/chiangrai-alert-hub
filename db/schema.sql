@@ -135,3 +135,11 @@ INSERT INTO user_areas (user_id, district, subdistrict)
   SELECT id, district, COALESCE(subdistrict, '') FROM users WHERE district IS NOT NULL
   ON CONFLICT DO NOTHING;
 UPDATE users SET district = NULL, subdistrict = NULL WHERE district IS NOT NULL;
+
+-- Keep the reporter's photo (evidence_file) separate from the officer's closing photo.
+ALTER TABLE incidents ADD COLUMN IF NOT EXISTS resolution_file text;
+UPDATE incidents i SET
+  resolution_file = i.evidence_file,
+  evidence_file = (SELECT e.evidence_file FROM incident_events e WHERE e.incident_id = i.id AND e.action = 'created' LIMIT 1)
+WHERE i.status = 'resolved' AND i.resolution_file IS NULL AND i.evidence_file IS NOT NULL
+  AND EXISTS (SELECT 1 FROM incident_events e WHERE e.incident_id = i.id AND e.action = 'resolved' AND e.evidence_file = i.evidence_file);

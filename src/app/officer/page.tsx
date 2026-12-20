@@ -152,9 +152,9 @@ export default function OfficerPage() {
                   <span className="text-xs text-slate-500">ปิดเมื่อ {formatDateTime(i.resolvedAt)}</span>
                 )}
               </div>
-              {i.status === 'resolved' && i.evidenceImage && (
+              {i.status === 'resolved' && i.resolutionImage && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={i.evidenceImage} alt="หลักฐานการปิดงาน" className="mt-3 max-h-56 w-full rounded-xl object-cover" />
+                <img src={i.resolutionImage} alt="หลักฐานการปิดงาน" className="mt-3 max-h-56 w-full rounded-xl object-cover" />
               )}
             </li>
           );

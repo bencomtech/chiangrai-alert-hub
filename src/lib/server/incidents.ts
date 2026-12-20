@@ -32,6 +32,7 @@ interface Row {
   accepted_at: Date | null;
   resolved_at: Date | null;
   evidence_file: string | null;
+  resolution_file: string | null;
   assignee_name: string | null;
   reported_by: string | null;
   assigned_to: string | null;
@@ -55,6 +56,7 @@ function toIncident(r: Row, userId?: string, owner: 'reporter' | 'assignee' = 'r
     acceptedAt: r.accepted_at?.toISOString(),
     resolvedAt: r.resolved_at?.toISOString(),
     evidenceImage: r.evidence_file ? `/api/files/${r.evidence_file}` : undefined,
+    resolutionImage: r.resolution_file ? `/api/files/${r.resolution_file}` : undefined,
     mine: userId ? (owner === 'assignee' ? r.assigned_to : r.reported_by) === userId : undefined,
   };
 }
@@ -75,6 +77,7 @@ export async function listPublicIncidents(user: SessionUser | null): Promise<Inc
     description: '',
     assignedTo: '',
     evidenceImage: undefined,
+    resolutionImage: undefined,
   }));
 }
 
@@ -235,7 +238,7 @@ export async function resolveIncident(
   try {
     await client.query('BEGIN');
     const upd = await client.query(
-      `UPDATE incidents SET status='resolved', resolved_at=now(), evidence_file=$2 WHERE id=$1 AND status='accepted' RETURNING id, code, reported_by`,
+      `UPDATE incidents SET status='resolved', resolved_at=now(), resolution_file=$2 WHERE id=$1 AND status='accepted' RETURNING id, code, reported_by`,
       [id, evidence],
     );
     if (!upd.rows[0]) throw new HttpError(409, 'ต้องรับงานก่อนจึงจะปิดงานได้');

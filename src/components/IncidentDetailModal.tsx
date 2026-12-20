@@ -76,12 +76,18 @@ export default function IncidentDetailModal({ incident: i, onClose }: { incident
           <Step label="ปิดงาน" at={i.resolvedAt} done={!!i.resolvedAt} />
         </ul>
 
-        {i.evidenceImage && (
-          <div className="mt-4">
-            <p className="mb-1.5 text-sm font-medium text-slate-800">หลักฐาน</p>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={i.evidenceImage} alt="หลักฐาน" className="max-h-80 w-full rounded-xl object-cover" />
-          </div>
+        {[
+          { label: 'รูปตอนแจ้งเหตุ', src: i.evidenceImage },
+          { label: 'รูปตอนปิดงาน', src: i.resolutionImage },
+        ].map(
+          (p) =>
+            p.src && (
+              <div key={p.label} className="mt-4">
+                <p className="mb-1.5 text-sm font-medium text-slate-800">{p.label}</p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.src} alt={p.label} className="max-h-80 w-full rounded-xl object-cover" />
+              </div>
+            ),
         )}
 
         <a

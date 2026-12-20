@@ -19,7 +19,8 @@ export interface Incident {
   reportedAt: string;
   acceptedAt?: string;
   resolvedAt?: string;
-  evidenceImage?: string;
+  evidenceImage?: string; // photo from the reporter
+  resolutionImage?: string; // photo from the officer who closed it
   mine?: boolean;
 }
 
