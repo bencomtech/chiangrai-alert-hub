@@ -20,14 +20,16 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
   const dev = devLoginEnabled();
 
   return (
-    <div className="flex flex-1 flex-col bg-gradient-to-b from-[#0b1f3a] via-[#0b1f3a] to-slate-100 bg-[length:100%_320px] bg-no-repeat">
-      <div className="stagger mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-5 py-8">
-        <div className="mb-6 text-center text-white">
+    <div className="flex flex-1 flex-col">
+      <div className="bg-[#0b1f3a] px-5 pb-16 pt-8 text-center text-white">
+        <div className="rise mx-auto max-w-sm">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.svg" alt="" className="mx-auto h-20 w-20 drop-shadow-lg" />
           <h1 className="mt-3 text-2xl font-bold">ศูนย์เฝ้าระวัง จ.เชียงราย</h1>
           <p className="mt-1 text-sm text-slate-300">ไฟป่า ฝุ่น น้ำท่วม คุณภาพน้ำ ในที่เดียว</p>
         </div>
+      </div>
+      <div className="stagger mx-auto -mt-10 w-full max-w-sm px-5 pb-8">
         <div className="rounded-2xl bg-white p-6 shadow-xl ring-1 ring-slate-200">
           <h2 className="text-lg font-bold text-slate-900">เข้าสู่ระบบ</h2>
           <ul className="mt-3 space-y-1.5 text-sm text-slate-600">
