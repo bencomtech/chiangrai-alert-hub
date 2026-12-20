@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image', title: 'ศูนย์เฝ้าระวัง จ.เชียงราย', description: DESCRIPTION },
 };
 
-export const viewport: Viewport = { themeColor: '#0b1f3a' };
+export const viewport: Viewport = { themeColor: '#0b1f3a', width: 'device-width', initialScale: 1, maximumScale: 1 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
