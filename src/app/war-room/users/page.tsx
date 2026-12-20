@@ -31,7 +31,7 @@ export default function UsersPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-4xl flex-1 p-4">
+    <div className="rise mx-auto w-full max-w-4xl flex-1 p-4">
       <h1 className="text-xl font-bold text-slate-900">ผู้ใช้และสิทธิ์</h1>
       <p className="text-sm text-slate-500">
         ผู้ที่เข้าสู่ระบบครั้งแรกจะเป็น “ประชาชน” กำหนดเป็นเจ้าหน้าที่พร้อมอำเภอที่รับผิดชอบ (ระบุตำบลหรือไม่ก็ได้) ได้ที่นี่

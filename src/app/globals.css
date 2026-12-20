@@ -83,3 +83,78 @@ body {
 .leaflet-tile-pane {
   filter: saturate(0.55) contrast(0.95) brightness(1.04);
 }
+
+/* Motion */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sheet {
+  from {
+    transform: translateY(100%);
+  }
+}
+.rise {
+  animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.stagger > * {
+  animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.stagger > :nth-child(2) {
+  animation-delay: 70ms;
+}
+.stagger > :nth-child(3) {
+  animation-delay: 140ms;
+}
+.stagger > :nth-child(4) {
+  animation-delay: 210ms;
+}
+.stagger > :nth-child(n + 5) {
+  animation-delay: 280ms;
+}
+.fade-in {
+  animation: fade 0.25s ease-out both;
+}
+.sheet-in {
+  animation: sheet 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* Gauge markers glide from the start to their value when data arrives */
+.glide {
+  transition: left 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+  @starting-style {
+    left: 0;
+  }
+}
+button:not(:disabled),
+a,
+summary,
+select {
+  transition:
+    transform 0.15s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
+}
+button:not(:disabled):active {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

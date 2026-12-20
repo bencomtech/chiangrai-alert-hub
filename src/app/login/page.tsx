@@ -20,7 +20,7 @@ export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
 
   return (
     <div className="flex flex-1 items-center justify-center p-5">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-md ring-1 ring-slate-200">
+      <div className="rise w-full max-w-sm rounded-2xl bg-white p-6 shadow-md ring-1 ring-slate-200">
         <h1 className="text-xl font-bold text-slate-900">เข้าสู่ระบบ</h1>
         <p className="mt-1 text-sm text-slate-600">ใช้บัญชี LINE ของคุณเพื่อแจ้งเหตุหรือเข้าใช้งานในฐานะเจ้าหน้าที่</p>
         {message && (

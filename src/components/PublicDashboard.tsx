@@ -65,7 +65,7 @@ function StatusHead({
   const t = TONE_UI[tone];
   const Icon = t.icon;
   return (
-    <div className={`flex items-center gap-3 px-4 py-4 ${t.bg}`}>
+    <div className={`flex items-center gap-3 px-4 py-4 transition-colors duration-500 ${t.bg} ${word === 'กำลังโหลด' ? 'animate-pulse' : ''}`}>
       <Icon size={44} strokeWidth={2} className={`shrink-0 ${t.ic}`} />
       <div className="min-w-0">
         <p className="flex items-center gap-1.5 text-sm font-medium opacity-75">
@@ -285,7 +285,7 @@ export default function PublicDashboard({
             </div>
           </div>
 
-          <div className="mx-auto -mt-12 grid max-w-5xl gap-3 px-4 pb-8 lg:grid-cols-2">
+          <div className="stagger mx-auto -mt-12 grid max-w-5xl gap-3 px-4 pb-8 lg:grid-cols-2">
             <section className="overflow-hidden rounded-2xl bg-white shadow-md ring-1 ring-slate-200">
               <StatusHead
                 title="คุณภาพอากาศ"
@@ -298,7 +298,7 @@ export default function PublicDashboard({
                 <div className="px-4 py-3 text-sm text-slate-500">
                   <div className="relative mb-3 h-2 rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500">
                     <span
-                      className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-slate-900 shadow"
+                      className="glide absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-slate-900 shadow"
                       style={{ left: `${(Math.min(pm.value ?? 0, 150) / 150) * 100}%` }}
                     />
                   </div>
@@ -340,7 +340,7 @@ export default function PublicDashboard({
                     <div className="relative h-2 rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-red-500">
                       <span className="absolute left-1/2 top-[-3px] h-[14px] w-0.5 bg-slate-500" />
                       <span
-                        className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-slate-900 shadow"
+                        className="glide absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-slate-900 shadow"
                         style={{ left: `${Math.min(asTop.n / 0.02, 1) * 100}%` }}
                       />
                     </div>
@@ -476,7 +476,7 @@ export default function PublicDashboard({
             {mine.length > 0 && (
               <section className="lg:col-span-2">
                 <p className="mb-2 px-1 text-sm font-semibold text-slate-800">เรื่องที่ฉันแจ้ง</p>
-                <ul className="space-y-2">
+                <ul className="stagger space-y-2">
                   {mine.slice(0, 5).map((i) => (
                     <IncidentRow key={i.id} i={i} />
                   ))}
@@ -492,7 +492,7 @@ export default function PublicDashboard({
                     ขณะนี้ไม่มีเหตุการณ์
                   </p>
                 ) : (
-                  <ul className="grid gap-2 lg:grid-cols-2">
+                  <ul className="stagger grid gap-2 lg:grid-cols-2">
                     {incidents.slice(0, 8).map((i) => (
                       <IncidentRow key={i.id} i={i} />
                     ))}
@@ -534,8 +534,8 @@ export default function PublicDashboard({
         </div>
 
         {open && (
-          <div className="fixed inset-0 z-[1200] flex items-end justify-center bg-slate-900/60">
-            <div className="max-h-full w-full max-w-xl space-y-4 overflow-y-auto rounded-t-3xl bg-white p-5">
+          <div className="fixed inset-0 z-[1200] fade-in flex items-end justify-center bg-slate-900/60">
+            <div className="sheet-in max-h-full w-full max-w-xl space-y-4 overflow-y-auto rounded-t-3xl bg-white p-5">
               <div className="flex items-center justify-between">
                 <p className="text-lg font-bold text-slate-900">แจ้งเหตุ</p>
                 <button
@@ -649,7 +649,7 @@ export default function PublicDashboard({
 function IncidentRow({ i }: { i: Incident }) {
   const Icon = TYPE_ICON[i.type];
   return (
-    <li className="flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200">
+    <li className="flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 transition-shadow hover:shadow-md">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
         <Icon size={18} />
       </span>
