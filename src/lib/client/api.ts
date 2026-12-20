@@ -57,13 +57,20 @@ export async function shrinkImage(file: File, maxSide = 1600): Promise<File> {
   return blob ? new File([blob], 'photo.jpg', { type: 'image/jpeg' }) : file;
 }
 
-export function currentPosition(): Promise<[number, number] | null> {
+export type PositionResult = { pos: [number, number] } | { error: 'denied' | 'unavailable' };
+
+export function locate(): Promise<PositionResult> {
   return new Promise((resolve) => {
-    if (!navigator.geolocation) return resolve(null);
+    if (!navigator.geolocation) return resolve({ error: 'unavailable' });
     navigator.geolocation.getCurrentPosition(
-      (p) => resolve([p.coords.latitude, p.coords.longitude]),
-      () => resolve(null),
-      { enableHighAccuracy: true, timeout: 8000 },
+      (p) => resolve({ pos: [p.coords.latitude, p.coords.longitude] }),
+      (e) => resolve({ error: e.code === 1 ? 'denied' : 'unavailable' }),
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 },
     );
   });
+}
+
+export async function currentPosition(): Promise<[number, number] | null> {
+  const r = await locate();
+  return 'pos' in r ? r.pos : null;
 }

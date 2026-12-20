@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import IncidentMap from '@/components/IncidentMap';
 import { RISK_STYLE, StatusBadge, TYPE_ICON, TYPE_LABEL } from '@/components/StatusBadge';
-import { apiFetch, currentPosition, shrinkImage, usePolling } from '@/lib/client/api';
+import { apiFetch, currentPosition, locate as getLocation, shrinkImage, usePolling } from '@/lib/client/api';
 import { formatTime, formatToday } from '@/lib/format';
 import { DISTRICTS, nearestDistrict, tambonsOf } from '@/lib/geo';
 import { TAMBONS } from '@/lib/tambons';
@@ -146,35 +146,58 @@ export default function PublicDashboard({
   );
   const allIncidents = inc?.incidents ?? [];
 
+  const applyPosition = async (silent: boolean) => {
+    setLocBusy(true);
+    if (!silent) setLocError(null);
+    const r = await getLocation();
+    setLocBusy(false);
+    if (!('pos' in r)) {
+      if (silent) return;
+      return setLocError(
+        r.error === 'denied'
+          ? 'ถูกปิดการเข้าถึงตำแหน่ง: Safari > ตั้งค่าเว็บไซต์ > ตำแหน่ง > อนุญาต หรือเลือกอำเภอจากรายการ'
+          : 'หาตำแหน่งไม่ได้ ลองใหม่หรือเลือกอำเภอจากรายการ',
+      );
+    }
+    const [lat, lng] = r.pos;
+    const near = nearestDistrict(lat, lng);
+    if (near.distanceKm > 80) {
+      if (!silent) setLocError('ตำแหน่งของคุณอยู่นอก จ.เชียงราย');
+      return;
+    }
+    const next = { lat, lng, label: `ใกล้ อ.${near.name}` };
+    setLoc(next);
+    setLocError(null);
+    localStorage.setItem(LOC_KEY, JSON.stringify(next));
+    localStorage.setItem(LOC_KEY + '-auto', '1');
+  };
+
   useEffect(() => {
     const t = setTimeout(() => {
+      let hasSaved = false;
       try {
         const saved = JSON.parse(localStorage.getItem(LOC_KEY) ?? 'null');
         if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lng) && saved.label) {
           setLoc(saved);
+          hasSaved = true;
         }
       } catch {
         // ignore corrupt saved location
       }
+      // Default to the user's own position; a saved manual choice wins
+      if (!hasSaved || localStorage.getItem(LOC_KEY + '-auto') === '1') void applyPosition(true);
     }, 0);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const chooseLoc = (next: Loc) => {
     setLoc(next);
     setLocError(null);
     localStorage.setItem(LOC_KEY, JSON.stringify(next));
+    localStorage.removeItem(LOC_KEY + '-auto');
   };
-  const useMyLocation = async () => {
-    setLocBusy(true);
-    setLocError(null);
-    const p = await currentPosition();
-    setLocBusy(false);
-    if (!p) return setLocError('เปิดตำแหน่งไม่ได้ เลือกอำเภอจากรายการแทนได้');
-    const near = nearestDistrict(p[0], p[1]);
-    if (near.distanceKm > 80) return setLocError('ตำแหน่งของคุณอยู่นอก จ.เชียงราย');
-    chooseLoc({ lat: p[0], lng: p[1], label: `ใกล้ อ.${near.name}` });
-  };
+  const useMyLocation = () => applyPosition(false);
   const viewDistrict = nearestDistrict(loc.lat, loc.lng).name;
 
   const [open, setOpen] = useState(autoOpen && !!user);
