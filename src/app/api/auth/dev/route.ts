@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     admin: 'ผู้บริหาร (ทดสอบ)',
   };
   const { rows } = await db.query(
-    `INSERT INTO users (line_user_id, display_name, role, subdistrict)
+    `INSERT INTO users (line_user_id, display_name, role, district)
      VALUES ($1, $2, $3, $4)
      ON CONFLICT (line_user_id) DO UPDATE SET last_login_at = now()
      RETURNING id, role`,

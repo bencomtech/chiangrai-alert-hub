@@ -1,14 +1,6 @@
-export const MAP_CENTER: [number, number] = [19.6562, 99.5413];
+import { TAMBONS } from './tambons';
 
-export const SUBDISTRICTS: Record<string, [number, number]> = {
-  'วาวี': [19.8142, 99.5125],
-  'แม่สรวย': [19.658, 99.5205],
-  'ศรีถ้อย': [19.605, 99.568],
-  'ท่าก๊อ': [19.552, 99.505],
-};
-
-// Bounding box of Mae Suai district, used to filter external feeds
-export const DISTRICT_BBOX = { west: 99.3, south: 19.4, east: 99.8, north: 19.95 };
+export const MAP_CENTER: [number, number] = [19.9, 100.0];
 
 // Approximate district centres (seat of the district). Used only to pick the nearest district
 // for a visitor and to place river stations that publish a district but no coordinates.
@@ -22,7 +14,7 @@ export const DISTRICTS: Record<string, [number, number]> = {
   'แม่จัน': [20.15, 99.85],
   'เชียงแสน': [20.27, 100.08],
   'แม่สาย': [20.43, 99.88],
-  'แม่สรวย': MAP_CENTER,
+  'แม่สรวย': [19.6562, 99.5413],
   'เวียงป่าเป้า': [19.34, 99.51],
   'พญาเม็งราย': [19.78, 100.05],
   'เวียงแก่น': [20.01, 100.53],
@@ -64,20 +56,28 @@ export function distanceKm(a: [number, number], b: [number, number]) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-export function nearestSubdistrict(lat: number, lng: number): string {
-  let best = Object.keys(SUBDISTRICTS)[0];
-  let bestD = Infinity;
-  for (const [name, c] of Object.entries(SUBDISTRICTS)) {
-    const d = distanceKm([lat, lng], c);
-    if (d < bestD) {
-      best = name;
-      bestD = d;
+export const DISTRICT_NAMES = Object.keys(TAMBONS);
+
+export const tambonsOf = (district: string) => Object.keys(TAMBONS[district] ?? {});
+
+export const isTambon = (district: string, tambon: string) =>
+  Object.prototype.hasOwnProperty.call(TAMBONS[district] ?? {}, tambon);
+
+// Tambon centroids are the only boundary data we have, so points farther than this from every
+// centroid (Myanmar, Laos, neighbouring provinces) are treated as outside the province.
+const MAX_TAMBON_KM = 15;
+
+export function nearestTambon(lat: number, lng: number): { district: string; tambon: string } | null {
+  let best: { district: string; tambon: string } | null = null;
+  let bestD = MAX_TAMBON_KM;
+  for (const [district, tambons] of Object.entries(TAMBONS)) {
+    for (const [tambon, c] of Object.entries(tambons)) {
+      const d = distanceKm([lat, lng], c);
+      if (d < bestD) {
+        best = { district, tambon };
+        bestD = d;
+      }
     }
   }
   return best;
-}
-
-export function inDistrict(lat: number, lng: number) {
-  const b = DISTRICT_BBOX;
-  return lat >= b.south && lat <= b.north && lng >= b.west && lng <= b.east;
 }

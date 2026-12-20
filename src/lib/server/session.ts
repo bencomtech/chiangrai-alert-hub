@@ -40,7 +40,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
     const { payload } = await jwtVerify(token, secret());
     if (!payload.sub) return null;
     const { rows } = await db.query(
-      'SELECT id, display_name, picture_url, role, subdistrict FROM users WHERE id = $1',
+      'SELECT id, display_name, picture_url, role, district, subdistrict FROM users WHERE id = $1',
       [payload.sub],
     );
     const r = rows[0];
@@ -50,6 +50,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
       displayName: r.display_name,
       pictureUrl: r.picture_url ?? undefined,
       role: r.role as Role,
+      district: r.district ?? undefined,
       subdistrict: r.subdistrict ?? undefined,
     };
   } catch {

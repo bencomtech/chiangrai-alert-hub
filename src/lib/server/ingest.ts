@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import https from 'node:https';
 import path from 'node:path';
 import tls from 'node:tls';
-import { DISTRICT_BBOX, inDistrict, inProvince, nearestSubdistrict } from '@/lib/geo';
+import { PROVINCE_BBOX, inProvince, nearestTambon } from '@/lib/geo';
 import { db } from './db';
 import { fetchLatestPcdReport } from './pcdRivers';
 import type { RiskLevel } from '@/types/incident';
@@ -115,7 +115,6 @@ async function ingestThaiWater() {
   for (const r of data.waterlevel_data.data as Record<string, any>[]) {
     const st = r.station;
     if (!st || r.geocode?.province_name?.th !== 'เชียงราย') continue;
-    const inMaeSuai = r.geocode?.amphoe_name?.th === 'แม่สรวย';
     const lat = Number(st.tele_station_lat);
     const lng = Number(st.tele_station_long);
     const msl = Number(r.waterlevel_msl);
@@ -135,16 +134,17 @@ async function ingestThaiWater() {
       observedAt: observed.toISOString(),
     });
     n++;
-    // Incident handling is staffed for Mae Suai only; other districts get readings, not tasks
-    if (lvl !== 'low' && inMaeSuai) {
+    const place = lvl !== 'low' ? nearestTambon(lat, lng) : null;
+    if (place) {
       const day = observed.toISOString().slice(0, 10);
-      const sub = nearestSubdistrict(lat, lng);
+      const { district, tambon: sub } = place;
       const res = await db.query(
-        `INSERT INTO incidents (type, title, subdistrict, lat, lng, risk_level, source, source_ref, description)
-         VALUES ('flood',$1,$2,$3,$4,$5,'สถานีวัดระดับน้ำ ThaiWater',$6,$7)
+        `INSERT INTO incidents (type, title, district, subdistrict, lat, lng, risk_level, source, source_ref, description)
+         VALUES ('flood',$1,$2,$3,$4,$5,$6,'สถานีวัดระดับน้ำ ThaiWater',$7,$8)
          ON CONFLICT (source_ref) DO NOTHING`,
         [
           `ระดับน้ำสูง ${name}`,
+          district,
           sub,
           lat,
           lng,
@@ -162,7 +162,7 @@ async function ingestThaiWater() {
 async function ingestFirms() {
   const key = process.env.FIRMS_MAP_KEY;
   if (!key) return 'ข้ามการดึงข้อมูล (ยังไม่ได้ตั้งค่า FIRMS_MAP_KEY)';
-  const b = DISTRICT_BBOX;
+  const b = PROVINCE_BBOX;
   const res = await fetch(
     `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${key}/VIIRS_SNPP_NRT/${b.west},${b.south},${b.east},${b.north}/1`,
     { signal: AbortSignal.timeout(30000), cache: 'no-store' },
@@ -172,22 +172,25 @@ async function ingestFirms() {
   const cols = head.split(',');
   const idx = (c: string) => cols.indexOf(c);
   let created = 0;
-  for (const line of lines.slice(0, 100)) {
+  const confRank = (l: string) => ({ h: 0, n: 1 })[l.split(',')[cols.indexOf('confidence')] as 'h' | 'n'] ?? 2;
+  for (const line of lines.sort((x, y) => confRank(x) - confRank(y)).slice(0, 500)) {
     const f = line.split(',');
     const lat = Number(f[idx('latitude')]);
     const lng = Number(f[idx('longitude')]);
-    if (!inDistrict(lat, lng)) continue;
+    const place = nearestTambon(lat, lng);
+    if (!place) continue;
     const conf = f[idx('confidence')];
     const date = f[idx('acq_date')];
     const time = f[idx('acq_time')];
     const risk: RiskLevel = conf === 'h' ? 'high' : conf === 'n' ? 'medium' : 'low';
-    const sub = nearestSubdistrict(lat, lng);
+    const { district, tambon: sub } = place;
     const r = await db.query(
-      `INSERT INTO incidents (type, title, subdistrict, lat, lng, risk_level, source, source_ref, description, reported_at)
-       VALUES ('hotspot',$1,$2,$3,$4,$5,'ดาวเทียมตรวจจับความร้อน (NASA FIRMS)',$6,$7,$8)
+      `INSERT INTO incidents (type, title, district, subdistrict, lat, lng, risk_level, source, source_ref, description, reported_at)
+       VALUES ('hotspot',$1,$2,$3,$4,$5,$6,'ดาวเทียมตรวจจับความร้อน (NASA FIRMS)',$7,$8,$9)
        ON CONFLICT (source_ref) DO NOTHING`,
       [
-        `พบจุดความร้อน ต.${sub}`,
+        `พบจุดความร้อน ต.${sub} อ.${district}`,
+        district,
         sub,
         lat,
         lng,

@@ -2,11 +2,11 @@
 
 import { useState } from 'react';
 import { CheckCircle2, Clock, Database, Droplets, ListChecks, Siren } from 'lucide-react';
-import MaeSuaiMap from '@/components/MaeSuaiMap';
+import IncidentMap from '@/components/IncidentMap';
 import { RISK_STYLE, RiskBadge, StatusBadge, TYPE_LABEL } from '@/components/StatusBadge';
 import { apiFetch, usePolling } from '@/lib/client/api';
 import { formatDateTime, formatTime } from '@/lib/format';
-import { SUBDISTRICTS } from '@/lib/geo';
+import { DISTRICT_NAMES, tambonsOf } from '@/lib/geo';
 import type { EnvironmentSnapshot, Incident, RiskLevel } from '@/types/incident';
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -20,6 +20,7 @@ export default function WarRoomPage() {
   const { data: env, reload: reloadEnv } = usePolling<EnvironmentSnapshot>('/api/environment', 60000);
   const [selected, setSelected] = useState<Incident | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
+  const [district, setDistrict] = useState(DISTRICT_NAMES[0]);
 
   const incidents = data?.incidents ?? [];
   const total = incidents.length;
@@ -28,13 +29,13 @@ export default function WarRoomPage() {
   const accepted = incidents.filter((i) => i.status === 'accepted').length;
   const rate = total ? Math.round((resolved / total) * 100) : 0;
 
-  const setWater = async (subdistrict: string, level: RiskLevel, note: string) => {
-    setSaving(subdistrict);
+  const setWater = async (district: string, subdistrict: string, level: RiskLevel, note: string) => {
+    setSaving(`${district}/${subdistrict}`);
     try {
       await apiFetch('/api/water-status', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subdistrict, level, note }),
+        body: JSON.stringify({ district, subdistrict, level, note }),
       });
       await reloadEnv();
     } finally {
@@ -62,17 +63,34 @@ export default function WarRoomPage() {
 
       <div className="grid gap-4 lg:grid-cols-5">
         <div className="h-[420px] overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 lg:col-span-3 lg:h-[560px]">
-          <MaeSuaiMap incidents={incidents} fit selectedId={selected?.id} onSelect={setSelected} />
+          <IncidentMap incidents={incidents} fit selectedId={selected?.id} onSelect={setSelected} />
         </div>
 
         <aside className="space-y-4 lg:col-span-2">
           <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
             <p className="flex items-center gap-2 font-semibold text-slate-900"><Droplets size={18} /> สถานะน้ำดื่ม-น้ำใช้รายตำบล</p>
             <p className="text-xs text-slate-500">ผู้บริหารกำหนดจากผลตรวจคุณภาพน้ำ ประชาชนจะเห็นทันที</p>
-            <div className="mt-3 space-y-3">
-              {Object.keys(SUBDISTRICTS).map((s) => {
-                const cur = env?.waterStatus.find((w) => w.subdistrict === s);
-                return <WaterRow key={s} sub={s} level={cur?.level ?? null} note={cur?.note ?? ''} busy={saving === s} onSave={setWater} />;
+            <select
+              value={district}
+              onChange={(e) => setDistrict(e.target.value)}
+              className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
+            >
+              {DISTRICT_NAMES.map((d) => <option key={d} value={d}>อ.{d}</option>)}
+            </select>
+            <div className="mt-3 max-h-96 space-y-3 overflow-y-auto pr-1">
+              {tambonsOf(district).map((s) => {
+                const cur = env?.waterStatus.find((w) => w.district === district && w.subdistrict === s);
+                return (
+                  <WaterRow
+                    key={`${district}/${s}`}
+                    district={district}
+                    sub={s}
+                    level={cur?.level ?? null}
+                    note={cur?.note ?? ''}
+                    busy={saving === `${district}/${s}`}
+                    onSave={setWater}
+                  />
+                );
               })}
             </div>
           </section>
@@ -108,7 +126,7 @@ export default function WarRoomPage() {
                 <div className="min-w-0">
                   <p className="font-semibold text-slate-900">{i.title}</p>
                   <p className="text-xs text-slate-500">
-                    {i.code} · {TYPE_LABEL[i.type]} · ต.{i.subdistrict}
+                    {i.code} · {TYPE_LABEL[i.type]} · อ.{i.district} ต.{i.subdistrict}
                   </p>
                 </div>
                 <RiskBadge level={i.riskLevel} />
@@ -131,7 +149,7 @@ export default function WarRoomPage() {
               <tr>
                 <th className="px-4 py-2">รหัส</th>
                 <th className="px-4 py-2">เหตุการณ์</th>
-                <th className="hidden px-4 py-2 sm:table-cell">ตำบล</th>
+                <th className="hidden px-4 py-2 sm:table-cell">อำเภอ / ตำบล</th>
                 <th className="px-4 py-2">ความเสี่ยง</th>
                 <th className="px-4 py-2">สถานะ</th>
                 <th className="hidden px-4 py-2 md:table-cell">ผู้รับผิดชอบ</th>
@@ -150,7 +168,7 @@ export default function WarRoomPage() {
                     <span className="font-medium text-slate-900">{i.title}</span>
                     <span className="block text-xs text-slate-500">{TYPE_LABEL[i.type]}</span>
                   </td>
-                  <td className="hidden px-4 py-2.5 sm:table-cell">{i.subdistrict}</td>
+                  <td className="hidden px-4 py-2.5 sm:table-cell">อ.{i.district} ต.{i.subdistrict}</td>
                   <td className="px-4 py-2.5"><RiskBadge level={i.riskLevel} /></td>
                   <td className="px-4 py-2.5"><StatusBadge status={i.status} /></td>
                   <td className="hidden px-4 py-2.5 md:table-cell">{i.assignedTo || '–'}</td>
@@ -176,13 +194,14 @@ export default function WarRoomPage() {
 }
 
 function WaterRow({
-  sub, level, note, busy, onSave,
+  district, sub, level, note, busy, onSave,
 }: {
+  district: string;
   sub: string;
   level: RiskLevel | null;
   note: string;
   busy: boolean;
-  onSave: (s: string, l: RiskLevel, n: string) => void;
+  onSave: (d: string, s: string, l: RiskLevel, n: string) => void;
 }) {
   const [text, setText] = useState(note);
   return (
@@ -194,7 +213,7 @@ function WaterRow({
             <button
               key={l}
               disabled={busy}
-              onClick={() => onSave(sub, l, text)}
+              onClick={() => onSave(district, sub, l, text)}
               className={`flex-1 rounded-lg py-1.5 text-xs font-medium ring-1 ring-inset ${
                 level === l ? RISK_STYLE[l].chip : 'text-slate-500 ring-slate-200 hover:bg-slate-50'
               }`}
@@ -207,7 +226,7 @@ function WaterRow({
       <input
         value={text}
         onChange={(e) => setText(e.target.value)}
-        onBlur={() => level && text !== note && onSave(sub, level, text)}
+        onBlur={() => level && text !== note && onSave(district, sub, level, text)}
         placeholder="หมายเหตุ เช่น พบสารหนูเกินเกณฑ์ งดใช้ดื่ม"
         className="mt-1 w-full rounded-lg border border-slate-200 px-2 py-1 text-xs"
       />

@@ -8,6 +8,7 @@ export interface Incident {
   code: string;
   type: IncidentType;
   title: string;
+  district: string;
   subdistrict: string;
   coordinates: [number, number];
   riskLevel: RiskLevel;
@@ -27,6 +28,7 @@ export interface SessionUser {
   displayName: string;
   pictureUrl?: string;
   role: Role;
+  district?: string;
   subdistrict?: string;
 }
 
@@ -42,6 +44,7 @@ export interface Reading {
 }
 
 export interface WaterStatus {
+  district: string;
   subdistrict: string;
   level: RiskLevel;
   note: string;

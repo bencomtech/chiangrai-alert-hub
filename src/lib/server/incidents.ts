@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { inDistrict, nearestSubdistrict } from '@/lib/geo';
+import { nearestTambon } from '@/lib/geo';
 import { db } from './db';
 import { HttpError } from './guard';
 import type { Incident, IncidentType, RiskLevel, SessionUser } from '@/types/incident';
@@ -19,6 +19,7 @@ interface Row {
   code: string;
   type: IncidentType;
   title: string;
+  district: string;
   subdistrict: string;
   lat: number;
   lng: number;
@@ -40,11 +41,12 @@ function toIncident(r: Row, userId?: string): Incident {
     code: r.code,
     type: r.type,
     title: r.title,
+    district: r.district,
     subdistrict: r.subdistrict,
     coordinates: [r.lat, r.lng],
     riskLevel: r.risk_level,
     source: r.source,
-    assignedTo: r.assignee_name ?? `ทีม ต.${r.subdistrict}`,
+    assignedTo: r.assignee_name ?? `ทีม ต.${r.subdistrict} อ.${r.district}`,
     status: r.status,
     description: r.description,
     reportedAt: r.reported_at.toISOString(),
@@ -75,10 +77,21 @@ export async function listPublicIncidents(user: SessionUser | null): Promise<Inc
 }
 
 export async function listIncidents(user: SessionUser): Promise<Incident[]> {
-  const scoped = user.role === 'officer' && user.subdistrict;
+  const officer = user.role === 'officer';
+  const params: string[] = [];
+  const where: string[] = [];
+  if (officer) {
+    // An officer without an assigned district sees nothing
+    params.push(user.district ?? '');
+    where.push(`i.district = $${params.length}`);
+    if (user.subdistrict) {
+      params.push(user.subdistrict);
+      where.push(`i.subdistrict = $${params.length}`);
+    }
+  }
   const { rows } = await db.query<Row>(
-    `${SELECT} ${scoped ? 'WHERE i.subdistrict = $1' : ''} ORDER BY (i.status = 'resolved'), i.reported_at DESC LIMIT 500`,
-    scoped ? [user.subdistrict] : [],
+    `${SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY (i.status = 'resolved'), i.reported_at DESC LIMIT 500`,
+    params,
   );
   return rows.map((r) => toIncident(r, user.id));
 }
@@ -114,9 +127,8 @@ export async function createCitizenIncident(
   photo: File | null,
 ) {
   if (!(input.type in TYPE_TITLE)) throw new HttpError(400, 'ประเภทเหตุไม่ถูกต้อง');
-  if (!Number.isFinite(input.lat) || !Number.isFinite(input.lng) || !inDistrict(input.lat, input.lng)) {
-    throw new HttpError(400, 'ตำแหน่งอยู่นอกพื้นที่อำเภอแม่สรวย');
-  }
+  const place = Number.isFinite(input.lat) && Number.isFinite(input.lng) ? nearestTambon(input.lat, input.lng) : null;
+  if (!place) throw new HttpError(400, 'ตำแหน่งอยู่นอกพื้นที่ จ.เชียงราย');
   const description = input.description.trim().slice(0, 1000);
   if (description.length < 5) throw new HttpError(400, 'กรุณาอธิบายเหตุอย่างน้อยเล็กน้อย');
 
@@ -127,16 +139,17 @@ export async function createCitizenIncident(
   if (recent.rows[0].n >= 5) throw new HttpError(429, 'แจ้งเหตุถี่เกินไป กรุณารอสักครู่');
 
   const evidence = photo ? await saveImage(photo) : null;
-  const subdistrict = nearestSubdistrict(input.lat, input.lng);
+  const { district, tambon: subdistrict } = place;
   const client = await db.connect();
   try {
     await client.query('BEGIN');
     const { rows } = await client.query(
-      `INSERT INTO incidents (type, title, subdistrict, lat, lng, risk_level, source, description, reported_by, evidence_file)
-       VALUES ($1,$2,$3,$4,$5,'medium','ประชาชนแจ้งเหตุ',$6,$7,$8) RETURNING id`,
+      `INSERT INTO incidents (type, title, district, subdistrict, lat, lng, risk_level, source, description, reported_by, evidence_file)
+       VALUES ($1,$2,$3,$4,$5,$6,'medium','ประชาชนแจ้งเหตุ',$7,$8,$9) RETURNING id`,
       [
         input.type,
-        `${TYPE_TITLE[input.type]} ที่ ต.${subdistrict}`,
+        `${TYPE_TITLE[input.type]} ที่ ต.${subdistrict} อ.${district}`,
+        district,
         subdistrict,
         input.lat,
         input.lng,
@@ -159,18 +172,18 @@ export async function createCitizenIncident(
   }
 }
 
-function assertCanWork(user: SessionUser, subdistrict: string) {
+function assertCanWork(user: SessionUser, district: string, subdistrict: string) {
   if (user.role === 'admin') return;
   if (user.role !== 'officer') throw new HttpError(403, 'ไม่มีสิทธิ์');
-  if (user.subdistrict && user.subdistrict !== subdistrict) {
-    throw new HttpError(403, 'งานนี้อยู่นอกตำบลที่รับผิดชอบ');
+  if (!user.district || user.district !== district || (user.subdistrict && user.subdistrict !== subdistrict)) {
+    throw new HttpError(403, 'งานนี้อยู่นอกพื้นที่ที่รับผิดชอบ');
   }
 }
 
 export async function acceptIncident(user: SessionUser, id: string) {
-  const found = await db.query('SELECT subdistrict FROM incidents WHERE id = $1', [id]);
+  const found = await db.query('SELECT district, subdistrict FROM incidents WHERE id = $1', [id]);
   if (!found.rows[0]) throw new HttpError(404, 'ไม่พบงาน');
-  assertCanWork(user, found.rows[0].subdistrict);
+  assertCanWork(user, found.rows[0].district, found.rows[0].subdistrict);
   const client = await db.connect();
   try {
     await client.query('BEGIN');
@@ -200,10 +213,10 @@ export async function resolveIncident(
   note: string,
 ) {
   if (!photo) throw new HttpError(400, 'ต้องแนบรูปถ่ายหน้างานเพื่อปิดงาน');
-  const found = await db.query('SELECT subdistrict, assigned_to, status FROM incidents WHERE id = $1', [id]);
+  const found = await db.query('SELECT district, subdistrict, assigned_to, status FROM incidents WHERE id = $1', [id]);
   const inc = found.rows[0];
   if (!inc) throw new HttpError(404, 'ไม่พบงาน');
-  assertCanWork(user, inc.subdistrict);
+  assertCanWork(user, inc.district, inc.subdistrict);
   if (user.role === 'officer' && inc.assigned_to !== user.id) {
     throw new HttpError(403, 'ต้องเป็นผู้รับงานนี้เท่านั้นจึงจะปิดงานได้');
   }

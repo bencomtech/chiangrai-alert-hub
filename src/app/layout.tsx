@@ -11,7 +11,7 @@ const plex = IBM_Plex_Sans_Thai({
 
 export const metadata: Metadata = {
   title: 'ศูนย์เฝ้าระวัง จ.เชียงราย',
-  description: 'ข้อมูลฝุ่น น้ำ และสารหนู จ.เชียงราย พร้อมระบบแจ้งเหตุ อ.แม่สรวย',
+  description: 'ข้อมูลฝุ่น น้ำ และสารหนู จ.เชียงราย พร้อมระบบแจ้งเหตุทั้ง 18 อำเภอ',
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {

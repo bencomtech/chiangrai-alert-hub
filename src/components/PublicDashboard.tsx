@@ -18,11 +18,12 @@ import {
   Wind,
   X,
 } from 'lucide-react';
-import MaeSuaiMap from '@/components/MaeSuaiMap';
+import IncidentMap from '@/components/IncidentMap';
 import { RISK_STYLE, StatusBadge, TYPE_ICON, TYPE_LABEL } from '@/components/StatusBadge';
 import { apiFetch, currentPosition, shrinkImage, usePolling } from '@/lib/client/api';
 import { formatTime, formatToday } from '@/lib/format';
-import { DISTRICTS, MAP_CENTER, SUBDISTRICTS, distanceKm, nearestDistrict } from '@/lib/geo';
+import { DISTRICTS, nearestDistrict, tambonsOf } from '@/lib/geo';
+import { TAMBONS } from '@/lib/tambons';
 import type {
   EnvironmentSnapshot,
   Incident,
@@ -114,13 +115,11 @@ interface Loc {
   label: string;
 }
 const DEFAULT_LOC: Loc = {
-  lat: MAP_CENTER[0],
-  lng: MAP_CENTER[1],
-  label: 'อ.แม่สรวย',
+  lat: DISTRICTS['เมืองเชียงราย'][0],
+  lng: DISTRICTS['เมืองเชียงราย'][1],
+  label: 'อ.เมืองเชียงราย',
 };
 const LOC_KEY = 'ms-loc';
-// Incident reporting and officer follow-up are staffed for Mae Suai only
-const SERVICE_KM = 40;
 const RIVER_LABEL: Record<RiskLevel, string> = {
   low: 'ปกติ',
   medium: 'น้ำมาก',
@@ -145,7 +144,7 @@ export default function PublicDashboard({
     `/api/environment?lat=${loc.lat.toFixed(2)}&lng=${loc.lng.toFixed(2)}`,
     60000,
   );
-  const incidents = inc?.incidents ?? [];
+  const allIncidents = inc?.incidents ?? [];
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -176,12 +175,13 @@ export default function PublicDashboard({
     if (near.distanceKm > 80) return setLocError('ตำแหน่งของคุณอยู่นอก จ.เชียงราย');
     chooseLoc({ lat: p[0], lng: p[1], label: `ใกล้ อ.${near.name}` });
   };
-  const inService = distanceKm([loc.lat, loc.lng], MAP_CENTER) <= SERVICE_KM;
+  const viewDistrict = nearestDistrict(loc.lat, loc.lng).name;
 
   const [open, setOpen] = useState(autoOpen && !!user);
   const [type, setType] = useState<IncidentType>('hotspot');
   const [pos, setPos] = useState<[number, number] | null>(null);
-  const [sub, setSub] = useState('แม่สรวย');
+  const [reportDistrict, setReportDistrict] = useState(DEFAULT_LOC.label.slice(3));
+  const [sub, setSub] = useState(() => tambonsOf(DEFAULT_LOC.label.slice(3))[0]);
   const [locating, setLocating] = useState(false);
   const [desc, setDesc] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
@@ -200,7 +200,7 @@ export default function PublicDashboard({
     setBusy(true);
     setError(null);
     try {
-      const [lat, lng] = pos ?? SUBDISTRICTS[sub];
+      const [lat, lng] = pos ?? TAMBONS[reportDistrict][sub];
       const form = new FormData();
       form.set('type', type);
       form.set('lat', String(lat));
@@ -231,7 +231,8 @@ export default function PublicDashboard({
   const asVals = sampled.filter((x) => x.arsenic).map((x) => ({ s: x, n: asNum(x.arsenic!) }));
   const asTop = asVals.sort((a, b) => b.n - a.n)[0];
   const riverLevel = worst(env?.waterLevels.map((w) => w.level) ?? []);
-  const mine = incidents.filter((i) => i.mine);
+  const mine = allIncidents.filter((i) => i.mine);
+  const incidents = allIncidents.filter((i) => i.district === viewDistrict);
 
   return (
     <div className="flex flex-1 flex-col bg-slate-50">
@@ -438,10 +439,10 @@ export default function PublicDashboard({
                               .join(', ')})`
                           : `ไม่เกินมาตรฐานทั้ง ${rq.stationsChecked} จุด`}
                       </p>
-                      {env && env.waterStatus.length > 0 && (
+                      {env && env.waterStatus.some((w) => w.district === viewDistrict) && (
                         <div className="border-t border-slate-100 pt-2">
-                          <p className="font-medium text-slate-700">น้ำดื่มรายตำบล (เจ้าหน้าที่ประเมิน)</p>
-                          {env.waterStatus.map((w) => (
+                          <p className="font-medium text-slate-700">น้ำดื่มรายตำบล อ.{viewDistrict} (เจ้าหน้าที่ประเมิน)</p>
+                          {env.waterStatus.filter((w) => w.district === viewDistrict).map((w) => (
                             <p key={w.subdistrict} className="mt-1">
                               ต.{w.subdistrict}: {WATER_LABEL[w.level]}
                               {w.note ? ` · ${w.note}` : ''}
@@ -458,27 +459,16 @@ export default function PublicDashboard({
               </div>
             </section>
 
-            {!inService && (
-              <section className="rounded-2xl bg-white p-4 text-sm text-slate-600 shadow-sm ring-1 ring-slate-200 lg:col-span-2">
-                <p className="font-medium text-slate-800">การแจ้งเหตุและติดตามเหตุการณ์</p>
-                <p className="mt-1">
-                  ช่วงนำร่อง เจ้าหน้าที่รับเรื่องและลงพื้นที่เฉพาะ อ.แม่สรวย ส่วนข้อมูลฝุ่น แหล่งน้ำ และสารหนูแสดงได้ทั้ง
-                  จ.เชียงราย
-                </p>
-                <button
-                  onClick={() => chooseLoc(DEFAULT_LOC)}
-                  className="mt-2 font-medium text-sky-700"
-                >
-                  ดูเหตุการณ์ใน อ.แม่สรวย
-                </button>
-              </section>
-            )}
-
-            {inService && (
+            {(
               <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 lg:col-span-2">
                 <p className="px-4 pt-3 text-sm font-semibold text-slate-800">จุดเฝ้าระวังในพื้นที่</p>
                 <div className="mt-2 h-60 sm:h-80 lg:h-96">
-                  <MaeSuaiMap incidents={incidents.filter((i) => i.status !== 'resolved')} />
+                  <IncidentMap
+                    key={viewDistrict}
+                    incidents={incidents.filter((i) => i.status !== 'resolved')}
+                    center={DISTRICTS[viewDistrict]}
+                    zoom={11}
+                  />
                 </div>
               </section>
             )}
@@ -494,9 +484,9 @@ export default function PublicDashboard({
               </section>
             )}
 
-            {inService && (
+            {(
               <section className="lg:col-span-2">
-                <p className="mb-2 px-1 text-sm font-semibold text-slate-800">เหตุการณ์ใน อ.แม่สรวย</p>
+                <p className="mb-2 px-1 text-sm font-semibold text-slate-800">เหตุการณ์ใน อ.{viewDistrict}</p>
                 {incidents.length === 0 ? (
                   <p className="rounded-xl bg-white p-4 text-center text-sm text-slate-500 ring-1 ring-slate-200">
                     ขณะนี้ไม่มีเหตุการณ์
@@ -520,11 +510,7 @@ export default function PublicDashboard({
                 <ShieldCheck size={16} /> ส่งเรื่องแล้ว เจ้าหน้าที่จะรีบตรวจสอบ
               </p>
             )}
-            {!inService ? (
-              <p className="text-center text-sm text-slate-600">
-                การแจ้งเหตุเปิดรับเฉพาะ อ.แม่สรวยในช่วงนำร่อง
-              </p>
-            ) : user ? (
+            {user ? (
               <button
                 onClick={() => setOpen(true)}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 py-3.5 text-base font-semibold text-white shadow-lg shadow-red-600/30 active:bg-red-700"
@@ -591,17 +577,33 @@ export default function PublicDashboard({
                   {locating ? 'กำลังหาตำแหน่ง...' : pos ? 'ใช้ตำแหน่งของฉันแล้ว ✓' : 'ใช้ตำแหน่งปัจจุบันของฉัน'}
                 </button>
                 {!pos && (
-                  <select
-                    value={sub}
-                    onChange={(e) => setSub(e.target.value)}
-                    className="mt-2 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm"
-                  >
-                    {Object.keys(SUBDISTRICTS).map((s) => (
-                      <option key={s} value={s}>
-                        หรือเลือกตำบล{s}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <select
+                      value={reportDistrict}
+                      onChange={(e) => {
+                        setReportDistrict(e.target.value);
+                        setSub(tambonsOf(e.target.value)[0]);
+                      }}
+                      className="rounded-xl border border-slate-300 bg-white p-3 text-sm"
+                    >
+                      {Object.keys(TAMBONS).map((d) => (
+                        <option key={d} value={d}>
+                          หรือเลือก อ.{d}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={sub}
+                      onChange={(e) => setSub(e.target.value)}
+                      className="rounded-xl border border-slate-300 bg-white p-3 text-sm"
+                    >
+                      {tambonsOf(reportDistrict).map((s) => (
+                        <option key={s} value={s}>
+                          ต.{s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 )}
               </div>
 

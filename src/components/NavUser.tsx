@@ -61,7 +61,7 @@ export default function NavUser({ user }: { user: SessionUser }) {
           <span className="block max-w-40 truncate text-sm font-medium">{user.displayName}</span>
           <span className="block text-xs text-slate-300">
             {ROLE_LABEL[user.role]}
-            {user.subdistrict ? ` · ต.${user.subdistrict}` : ''}
+            {user.district ? ` · อ.${user.district}` : ''}{user.subdistrict ? ` ต.${user.subdistrict}` : ''}
           </span>
         </span>
         <button

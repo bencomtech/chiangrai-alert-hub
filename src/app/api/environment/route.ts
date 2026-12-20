@@ -115,7 +115,7 @@ export const GET = handle(async (req: Request) => {
   const isAdmin = (await getCurrentUser())?.role === 'admin';
   const [readings, water, runs, river] = await Promise.all([
     db.query('SELECT * FROM readings'),
-    db.query('SELECT subdistrict, level, note, updated_at FROM water_status ORDER BY subdistrict'),
+    db.query('SELECT district, subdistrict, level, note, updated_at FROM water_status ORDER BY district, subdistrict'),
     db.query('SELECT source, last_run_at, ok, message FROM ingest_runs ORDER BY source'),
     db.query(
       "SELECT station_id, round, river, location, sample_month, value, to_char(report_date, 'YYYY-MM-DD') AS report_date FROM river_arsenic",
@@ -130,8 +130,8 @@ export const GET = handle(async (req: Request) => {
       .filter((r) => r.kind === 'water_level' && r.distanceKm <= NEARBY_KM)
       .sort((a, b) => a.distanceKm - b.distanceKm)
       .slice(0, 5),
-    // Tambon statuses are maintained for Mae Suai only
-    waterStatus: (distanceKm(from, MAP_CENTER) <= NEARBY_KM ? water.rows : []).map((w) => ({
+    waterStatus: water.rows.map((w) => ({
+      district: w.district,
       subdistrict: w.subdistrict,
       level: w.level,
       note: w.note,

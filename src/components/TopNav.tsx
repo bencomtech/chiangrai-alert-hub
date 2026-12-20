@@ -17,7 +17,7 @@ export default async function TopNav() {
               ศูนย์เฝ้าระวัง จ.เชียงราย
             </span>
             <span className="hidden text-xs text-slate-300 lg:block">
-              นำร่องรับแจ้งเหตุโดยที่ว่าการอำเภอแม่สรวย
+              แจ้งเหตุและเฝ้าระวังทั้ง 18 อำเภอ
             </span>
           </span>
         </Link>

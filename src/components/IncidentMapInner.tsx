@@ -11,6 +11,7 @@ import { RISK_STYLE, STATUS_LABEL, TYPE_ICON } from './StatusBadge';
 
 export interface MapProps {
   incidents: Incident[];
+  center?: [number, number];
   zoom?: number;
   fit?: boolean;
   selectedId?: string | null;
@@ -29,9 +30,10 @@ function pinIcon(i: Incident) {
   return L.divIcon({ html, className: 'ms-marker', iconSize: [34, 34], iconAnchor: [17, 17] });
 }
 
-export default function MaeSuaiMapInner({
+export default function IncidentMapInner({
   incidents,
-  zoom = 10,
+  center = MAP_CENTER,
+  zoom = 9,
   fit,
   selectedId,
   onSelect,
@@ -40,7 +42,7 @@ export default function MaeSuaiMapInner({
   const bounds = fit && incidents.length ? incidents.map((i) => i.coordinates) : undefined;
   return (
     <MapContainer
-      center={MAP_CENTER}
+      center={center}
       zoom={zoom}
       bounds={bounds}
       boundsOptions={{ padding: [50, 50], maxZoom: 12 }}
@@ -64,7 +66,7 @@ export default function MaeSuaiMapInner({
             <div className="text-sm">
               <p className="font-semibold text-slate-900">{i.title}</p>
               <p className="mt-0.5 text-xs text-slate-500">
-                ต.{i.subdistrict} · {STATUS_LABEL[i.status]} · {formatTime(i.reportedAt)}
+                อ.{i.district} ต.{i.subdistrict} · {STATUS_LABEL[i.status]} · {formatTime(i.reportedAt)}
               </p>
             </div>
           </Popup>

@@ -100,3 +100,26 @@ CREATE TABLE IF NOT EXISTS uploads (
   data bytea NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Province-wide support: every incident / water status belongs to a district (อำเภอ).
+-- Rows created while the pilot covered only Mae Suai are backfilled with that district.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS district text;
+ALTER TABLE incidents ADD COLUMN IF NOT EXISTS district text;
+ALTER TABLE water_status ADD COLUMN IF NOT EXISTS district text;
+UPDATE incidents SET district = 'แม่สรวย' WHERE district IS NULL;
+UPDATE water_status SET district = 'แม่สรวย' WHERE district IS NULL;
+UPDATE users SET district = 'แม่สรวย' WHERE district IS NULL AND subdistrict IS NOT NULL;
+ALTER TABLE incidents ALTER COLUMN district SET NOT NULL;
+ALTER TABLE water_status ALTER COLUMN district SET NOT NULL;
+CREATE INDEX IF NOT EXISTS incidents_district_idx ON incidents (district, subdistrict);
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'water_status'::regclass AND contype = 'p' AND conname = 'water_status_pkey'
+      AND array_length(conkey, 1) = 1
+  ) THEN
+    ALTER TABLE water_status DROP CONSTRAINT water_status_pkey;
+    ALTER TABLE water_status ADD PRIMARY KEY (district, subdistrict);
+  END IF;
+END $$;
