@@ -22,6 +22,7 @@ import IncidentMap from '@/components/IncidentMap';
 import { RISK_STYLE, StatusBadge, TYPE_ICON, TYPE_LABEL } from '@/components/StatusBadge';
 import { apiFetch, currentPosition, locate as getLocation, shrinkImage, usePolling } from '@/lib/client/api';
 import { formatTime, formatToday } from '@/lib/format';
+import IncidentDetailModal from '@/components/IncidentDetailModal';
 import { DISTRICTS, nearestDistrict, tambonsOf } from '@/lib/geo';
 import { TAMBONS } from '@/lib/tambons';
 import type {
@@ -202,6 +203,7 @@ export default function PublicDashboard({
   const viewDistrict = nearestDistrict(loc.lat, loc.lng).name;
 
   const [open, setOpen] = useState(autoOpen && !!user);
+  const [detail, setDetail] = useState<Incident | null>(null);
   const [type, setType] = useState<IncidentType>('hotspot');
   const [pos, setPos] = useState<[number, number] | null>(null);
   const [reportDistrict, setReportDistrict] = useState(DEFAULT_DISTRICT);
@@ -502,7 +504,7 @@ export default function PublicDashboard({
                 <p className="mb-2 px-1 text-sm font-semibold text-slate-800">เรื่องที่ฉันแจ้ง</p>
                 <ul className="stagger space-y-2">
                   {mine.slice(0, 5).map((i) => (
-                    <IncidentRow key={i.id} i={i} />
+                    <IncidentRow key={i.id} i={i} onOpen={setDetail} />
                   ))}
                 </ul>
               </section>
@@ -518,7 +520,7 @@ export default function PublicDashboard({
                 ) : (
                   <ul className="stagger grid gap-2 lg:grid-cols-2">
                     {incidents.slice(0, 8).map((i) => (
-                      <IncidentRow key={i.id} i={i} />
+                      <IncidentRow key={i.id} i={i} onOpen={setDetail} />
                     ))}
                   </ul>
                 )}
@@ -556,6 +558,8 @@ export default function PublicDashboard({
             )}
           </div>
         </div>
+
+        {detail && <IncidentDetailModal incident={detail} onClose={() => setDetail(null)} />}
 
         {open && (
           <div className="fixed inset-0 z-[1200] fade-in flex items-end justify-center bg-slate-900/60">
@@ -670,10 +674,13 @@ export default function PublicDashboard({
   );
 }
 
-function IncidentRow({ i }: { i: Incident }) {
+function IncidentRow({ i, onOpen }: { i: Incident; onOpen: (i: Incident) => void }) {
   const Icon = TYPE_ICON[i.type];
   return (
-    <li className="flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 transition-shadow hover:shadow-md">
+    <li
+      onClick={() => onOpen(i)}
+      className="flex cursor-pointer items-center gap-3 rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 transition-shadow hover:shadow-md"
+    >
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
         <Icon size={18} />
       </span>

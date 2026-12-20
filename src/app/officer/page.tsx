@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { Camera, CheckCircle2, Clock, Hand, MapPin, X } from 'lucide-react';
+import IncidentDetailModal from '@/components/IncidentDetailModal';
 import { RiskBadge, StatusBadge, TYPE_ICON, TYPE_LABEL } from '@/components/StatusBadge';
 import { apiFetch, currentPosition, shrinkImage, usePolling } from '@/lib/client/api';
 import { formatDateTime, formatTime } from '@/lib/format';
@@ -18,6 +19,7 @@ export default function OfficerPage() {
   const { data, reload } = usePolling<{ incidents: Incident[] }>('/api/incidents', 8000);
   const [filter, setFilter] = useState<Filter>('pending');
   const [closing, setClosing] = useState<Incident | null>(null);
+  const [detail, setDetail] = useState<Incident | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -103,7 +105,7 @@ export default function OfficerPage() {
           const Icon = TYPE_ICON[i.type];
           return (
             <li key={i.id} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-              <div className="flex items-start gap-3">
+              <div className="flex cursor-pointer items-start gap-3" onClick={() => setDetail(i)}>
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-900 text-white">
                   <Icon size={20} />
                 </span>
@@ -194,6 +196,7 @@ export default function OfficerPage() {
           </div>
         </div>
       )}
+      {detail && <IncidentDetailModal incident={detail} onClose={() => setDetail(null)} />}
     </div>
   );
 }

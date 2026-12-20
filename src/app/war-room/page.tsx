@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { CheckCircle2, Clock, Database, Droplets, ListChecks, Siren } from 'lucide-react';
+import IncidentDetailModal from '@/components/IncidentDetailModal';
 import IncidentMap from '@/components/IncidentMap';
 import { RISK_STYLE, RiskBadge, StatusBadge, TYPE_LABEL } from '@/components/StatusBadge';
 import { apiFetch, usePolling } from '@/lib/client/api';
@@ -181,14 +182,8 @@ export default function WarRoomPage() {
             </tbody>
           </table>
         </div>
-        {selected?.evidenceImage && (
-          <div className="border-t border-slate-100 p-4">
-            <p className="mb-2 text-sm font-medium">หลักฐาน {selected.code}</p>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={selected.evidenceImage} alt="หลักฐาน" className="max-h-72 rounded-xl" />
-          </div>
-        )}
       </section>
+      {selected && <IncidentDetailModal incident={selected} onClose={() => setSelected(null)} />}
     </div>
   );
 }
