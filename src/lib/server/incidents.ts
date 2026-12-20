@@ -34,9 +34,10 @@ interface Row {
   evidence_file: string | null;
   assignee_name: string | null;
   reported_by: string | null;
+  assigned_to: string | null;
 }
 
-function toIncident(r: Row, userId?: string): Incident {
+function toIncident(r: Row, userId?: string, owner: 'reporter' | 'assignee' = 'reporter'): Incident {
   return {
     id: r.id,
     code: r.code,
@@ -54,7 +55,7 @@ function toIncident(r: Row, userId?: string): Incident {
     acceptedAt: r.accepted_at?.toISOString(),
     resolvedAt: r.resolved_at?.toISOString(),
     evidenceImage: r.evidence_file ? `/api/files/${r.evidence_file}` : undefined,
-    mine: userId ? r.reported_by === userId : undefined,
+    mine: userId ? (owner === 'assignee' ? r.assigned_to : r.reported_by) === userId : undefined,
   };
 }
 
@@ -96,7 +97,7 @@ export async function listIncidents(user: SessionUser): Promise<Incident[]> {
     `${SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY (i.status = 'resolved'), i.reported_at DESC LIMIT 500`,
     params,
   );
-  return rows.map((r) => toIncident(r, user.id));
+  return rows.map((r) => toIncident(r, user.id, 'assignee'));
 }
 
 const MAGIC: [string, number[], string][] = [
