@@ -49,9 +49,17 @@ function getJsonWithIntermediate(url: string, ms: number): Promise<unknown> {
 }
 
 async function fetchJson(url: string, ms = 20000) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(ms), cache: 'no-store' });
-  if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
-  return res.json();
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(ms), cache: 'no-store' });
+      if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
+      return await res.json();
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError;
 }
 
 async function upsertReading(r: {
@@ -108,7 +116,7 @@ async function ingestAir4Thai() {
 async function ingestThaiWater() {
   const data = await fetchJson(
     'https://api-v3.thaiwater.net/api/v1/thaiwater30/public/waterlevel_load',
-    40000,
+    45000,
   );
   let n = 0;
   let created = 0;
@@ -280,12 +288,13 @@ export async function ingestAll(force = false, wait = false) {
     );
   });
   const first = due.filter((s) => !last.has(s));
-  const jobs = due
+  // Serverless freezes background work once a response is sent, so visitor requests only fetch
+  // sources that have never run; the scheduled cron keeps everything else fresh.
+  const jobs = (force || wait ? due : first)
     .filter((s) => !running.has(s))
     .map((s) => {
       running.add(s);
       return runSource(s).finally(() => running.delete(s));
     });
-  // Wait only on first-ever fetches; refreshes happen in the background
   if (first.length || force || wait) await Promise.all(jobs);
 }
