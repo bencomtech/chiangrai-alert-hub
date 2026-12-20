@@ -26,12 +26,19 @@ export async function POST(req: NextRequest) {
     admin: 'ผู้บริหาร (ทดสอบ)',
   };
   const { rows } = await db.query(
-    `INSERT INTO users (line_user_id, display_name, role, district)
-     VALUES ($1, $2, $3, $4)
+    `INSERT INTO users (line_user_id, display_name, role)
+     VALUES ($1, $2, $3)
      ON CONFLICT (line_user_id) DO UPDATE SET last_login_at = now()
      RETURNING id, role`,
-    [`dev-${role}`, names[role], role, role === 'officer' ? 'เมืองเชียงราย' : null],
+    [`dev-${role}`, names[role], role],
   );
+  if (role === 'officer') {
+    await db.query(
+      `INSERT INTO user_areas (user_id, district) SELECT $1, 'เมืองเชียงราย'
+       WHERE NOT EXISTS (SELECT 1 FROM user_areas WHERE user_id = $1)`,
+      [rows[0].id],
+    );
+  }
   await startSession(rows[0].id);
   return NextResponse.json({ redirect: (rows[0].role === 'citizen' && safeNext(next)) || homeFor(rows[0].role) });
 }

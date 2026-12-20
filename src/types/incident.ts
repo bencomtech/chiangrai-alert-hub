@@ -28,8 +28,12 @@ export interface SessionUser {
   displayName: string;
   pictureUrl?: string;
   role: Role;
-  district?: string;
-  subdistrict?: string;
+  areas: Area[];
+}
+
+export interface Area {
+  district: string;
+  subdistrict?: string; // undefined = whole district
 }
 
 export interface Reading {

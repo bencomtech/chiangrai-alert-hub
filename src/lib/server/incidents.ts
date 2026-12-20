@@ -82,13 +82,15 @@ export async function listIncidents(user: SessionUser): Promise<Incident[]> {
   const params: string[] = [];
   const where: string[] = [];
   if (officer) {
-    // An officer without an assigned district sees nothing
-    params.push(user.district ?? '');
-    where.push(`i.district = $${params.length}`);
-    if (user.subdistrict) {
-      params.push(user.subdistrict);
-      where.push(`i.subdistrict = $${params.length}`);
-    }
+    // An officer without any assigned area sees nothing
+    const parts = user.areas.map((a) => {
+      params.push(a.district);
+      const d = `i.district = $${params.length}`;
+      if (!a.subdistrict) return d;
+      params.push(a.subdistrict);
+      return `(${d} AND i.subdistrict = $${params.length})`;
+    });
+    where.push(parts.length ? `(${parts.join(' OR ')})` : 'false');
   }
   const { rows } = await db.query<Row>(
     `${SELECT} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY (i.status = 'resolved'), i.reported_at DESC LIMIT 500`,
@@ -181,7 +183,7 @@ export async function createCitizenIncident(
 function assertCanWork(user: SessionUser, district: string, subdistrict: string) {
   if (user.role === 'admin') return;
   if (user.role !== 'officer') throw new HttpError(403, 'ไม่มีสิทธิ์');
-  if (!user.district || user.district !== district || (user.subdistrict && user.subdistrict !== subdistrict)) {
+  if (!user.areas.some((a) => a.district === district && (!a.subdistrict || a.subdistrict === subdistrict))) {
     throw new HttpError(403, 'งานนี้อยู่นอกพื้นที่ที่รับผิดชอบ');
   }
 }

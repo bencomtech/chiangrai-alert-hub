@@ -27,15 +27,17 @@ export async function upsertLineUser(input: {
 
 export async function listUsers(): Promise<ManagedUser[]> {
   const { rows } = await db.query(
-    'SELECT id, display_name, picture_url, role, district, subdistrict, created_at, last_login_at FROM users ORDER BY created_at DESC',
+    'SELECT id, display_name, picture_url, role, created_at, last_login_at FROM users ORDER BY created_at DESC',
   );
+  const areas = await db.query('SELECT user_id, district, subdistrict FROM user_areas ORDER BY district, subdistrict');
   return rows.map((r) => ({
     id: r.id,
     displayName: r.display_name,
     pictureUrl: r.picture_url ?? undefined,
     role: r.role,
-    district: r.district ?? undefined,
-    subdistrict: r.subdistrict ?? undefined,
+    areas: areas.rows
+      .filter((a) => a.user_id === r.id)
+      .map((a) => ({ district: a.district, subdistrict: a.subdistrict || undefined })),
     createdAt: r.created_at.toISOString(),
     lastLoginAt: r.last_login_at.toISOString(),
   }));

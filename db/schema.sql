@@ -123,3 +123,15 @@ BEGIN
     ALTER TABLE water_status ADD PRIMARY KEY (district, subdistrict);
   END IF;
 END $$;
+
+-- Officers can cover several areas. subdistrict '' means the whole district.
+CREATE TABLE IF NOT EXISTS user_areas (
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  district text NOT NULL,
+  subdistrict text NOT NULL DEFAULT '',
+  PRIMARY KEY (user_id, district, subdistrict)
+);
+INSERT INTO user_areas (user_id, district, subdistrict)
+  SELECT id, district, COALESCE(subdistrict, '') FROM users WHERE district IS NOT NULL
+  ON CONFLICT DO NOTHING;
+UPDATE users SET district = NULL, subdistrict = NULL WHERE district IS NOT NULL;

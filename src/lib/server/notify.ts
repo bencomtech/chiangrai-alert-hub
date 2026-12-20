@@ -29,8 +29,8 @@ const baseUrl = () => (process.env.APP_BASE_URL ?? '').replace(/\/$/, '');
 export async function notifyOfficers(district: string, subdistrict: string, text: string) {
   if (!notifyConfigured()) return;
   const { rows } = await db.query(
-    `SELECT line_user_id FROM users
-     WHERE role = 'officer' AND district = $1 AND (subdistrict IS NULL OR subdistrict = $2)`,
+    `SELECT DISTINCT u.line_user_id FROM users u JOIN user_areas a ON a.user_id = u.id
+     WHERE u.role = 'officer' AND a.district = $1 AND (a.subdistrict = '' OR a.subdistrict = $2)`,
     [district, subdistrict],
   );
   await push(
