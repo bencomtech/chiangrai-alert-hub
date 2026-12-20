@@ -120,6 +120,7 @@ const DEFAULT_LOC: Loc = {
   label: 'อ.เมืองเชียงราย',
 };
 const LOC_KEY = 'ms-loc';
+const DEFAULT_DISTRICT = 'เมืองเชียงราย';
 const RIVER_LABEL: Record<RiskLevel, string> = {
   low: 'ปกติ',
   medium: 'น้ำมาก',
@@ -203,8 +204,8 @@ export default function PublicDashboard({
   const [open, setOpen] = useState(autoOpen && !!user);
   const [type, setType] = useState<IncidentType>('hotspot');
   const [pos, setPos] = useState<[number, number] | null>(null);
-  const [reportDistrict, setReportDistrict] = useState(DEFAULT_LOC.label.slice(3));
-  const [sub, setSub] = useState(() => tambonsOf(DEFAULT_LOC.label.slice(3))[0]);
+  const [reportDistrict, setReportDistrict] = useState(DEFAULT_DISTRICT);
+  const [sub, setSub] = useState(() => tambonsOf(DEFAULT_DISTRICT)[0]);
   const [locating, setLocating] = useState(false);
   const [desc, setDesc] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
