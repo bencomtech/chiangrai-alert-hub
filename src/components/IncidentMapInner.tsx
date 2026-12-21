@@ -5,7 +5,7 @@ import L from 'leaflet';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
 import { MAP_CENTER } from '@/lib/geo';
-import { formatTime } from '@/lib/format';
+import { formatSmartDateTime } from '@/lib/format';
 import type { Incident } from '@/types/incident';
 import { RISK_STYLE, STATUS_LABEL, TYPE_ICON } from './StatusBadge';
 
@@ -66,7 +66,7 @@ export default function IncidentMapInner({
             <div className="text-sm">
               <p className="font-semibold text-slate-900">{i.title}</p>
               <p className="mt-0.5 text-xs text-slate-500">
-                อ.{i.district} ต.{i.subdistrict} · {STATUS_LABEL[i.status]} · {formatTime(i.reportedAt)}
+                อ.{i.district} ต.{i.subdistrict} · {STATUS_LABEL[i.status]} · {formatSmartDateTime(i.reportedAt)}
               </p>
             </div>
           </Popup>

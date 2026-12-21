@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { ExternalLink, MapPin, User, X } from 'lucide-react';
+import { ExternalLink, MapPin, Radio, User, X } from 'lucide-react';
 import { RiskBadge, StatusBadge, TYPE_ICON, TYPE_LABEL } from '@/components/StatusBadge';
 import { formatDateTime } from '@/lib/format';
 import type { Incident } from '@/types/incident';
@@ -58,6 +58,12 @@ export default function IncidentDetailModal({ incident: i, onClose }: { incident
             <MapPin size={16} className="mt-0.5 shrink-0 text-slate-400" />
             <dd className="text-slate-800">ต.{i.subdistrict} อ.{i.district} จ.เชียงราย</dd>
           </div>
+          {i.source && (
+            <div className="flex items-start gap-2">
+              <Radio size={16} className="mt-0.5 shrink-0 text-slate-400" />
+              <dd className="text-slate-800">แหล่งที่มา: {i.source}</dd>
+            </div>
+          )}
           {hasOwner && (
             <div className="flex items-start gap-2">
               <User size={16} className="mt-0.5 shrink-0 text-slate-400" />

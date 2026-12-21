@@ -21,7 +21,7 @@ import {
 import IncidentMap from '@/components/IncidentMap';
 import { RISK_STYLE, StatusBadge, TYPE_ICON, TYPE_LABEL } from '@/components/StatusBadge';
 import { apiFetch, currentPosition, locate as getLocation, shrinkImage, usePolling } from '@/lib/client/api';
-import { formatTime, formatToday } from '@/lib/format';
+import { formatSmartDateTime, formatTime, formatToday } from '@/lib/format';
 import IncidentDetailModal from '@/components/IncidentDetailModal';
 import { DISTRICTS, nearestDistrict, tambonsOf } from '@/lib/geo';
 import { TAMBONS } from '@/lib/tambons';
@@ -196,6 +196,8 @@ export default function PublicDashboard({
   const chooseLoc = (next: Loc) => {
     setLoc(next);
     setLocError(null);
+    setVisibleCount(8);
+    setIncType('all');
     localStorage.setItem(LOC_KEY, JSON.stringify(next));
     localStorage.removeItem(LOC_KEY + '-auto');
   };
@@ -204,6 +206,9 @@ export default function PublicDashboard({
 
   const [open, setOpen] = useState(autoOpen && !!user);
   const [detail, setDetail] = useState<Incident | null>(null);
+  const [incTab, setIncTab] = useState<'active' | 'resolved'>('active');
+  const [incType, setIncType] = useState<IncidentType | 'all'>('all');
+  const [visibleCount, setVisibleCount] = useState(8);
   const [type, setType] = useState<IncidentType>('hotspot');
   const [pos, setPos] = useState<[number, number] | null>(null);
   const [reportDistrict, setReportDistrict] = useState(DEFAULT_DISTRICT);
@@ -259,6 +264,17 @@ export default function PublicDashboard({
   const riverLevel = worst(env?.waterLevels.map((w) => w.level) ?? []);
   const mine = allIncidents.filter((i) => i.mine);
   const incidents = allIncidents.filter((i) => i.district === viewDistrict);
+  const activeIncidents = incidents.filter((i) => i.status !== 'resolved');
+  const resolvedIncidents = incidents.filter((i) => i.status === 'resolved');
+  const tabIncidents = incTab === 'active' ? activeIncidents : resolvedIncidents;
+  const availableTypes = (['flood', 'hotspot', 'water_quality'] as IncidentType[]).filter((t) =>
+    tabIncidents.some((i) => i.type === t),
+  );
+  const effectiveType = incType !== 'all' && availableTypes.includes(incType) ? incType : 'all';
+  const filteredIncidents =
+    effectiveType === 'all' ? tabIncidents : tabIncidents.filter((i) => i.type === effectiveType);
+  const shownIncidents = filteredIncidents.slice(0, visibleCount);
+  const remainingCount = filteredIncidents.length - shownIncidents.length;
 
   return (
     <div className="flex flex-1 flex-col bg-slate-50">
@@ -512,17 +528,100 @@ export default function PublicDashboard({
 
             {(
               <section className="lg:col-span-2">
-                <p className="mb-2 px-1 text-sm font-semibold text-slate-800">เหตุการณ์ใน อ.{viewDistrict}</p>
-                {incidents.length === 0 ? (
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
+                  <p className="text-sm font-semibold text-slate-800">เหตุการณ์ใน อ.{viewDistrict}</p>
+                  <div className="inline-flex rounded-lg bg-slate-200/70 p-0.5 text-xs font-medium">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIncTab('active');
+                        setIncType('all');
+                        setVisibleCount(8);
+                      }}
+                      className={`rounded-md px-2.5 py-1 transition ${
+                        incTab === 'active'
+                          ? 'bg-white text-slate-900 shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      กำลังดำเนินการ ({activeIncidents.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIncTab('resolved');
+                        setIncType('all');
+                        setVisibleCount(8);
+                      }}
+                      className={`rounded-md px-2.5 py-1 transition ${
+                        incTab === 'resolved'
+                          ? 'bg-white text-slate-900 shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      ปิดงานแล้ว ({resolvedIncidents.length})
+                    </button>
+                  </div>
+                </div>
+                {availableTypes.length >= 2 && (
+                  <div className="mb-2 flex flex-wrap gap-1.5 px-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIncType('all');
+                        setVisibleCount(8);
+                      }}
+                      className={`rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset transition ${
+                        effectiveType === 'all'
+                          ? 'bg-navy-900 text-white ring-navy-900'
+                          : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      ทั้งหมด ({tabIncidents.length})
+                    </button>
+                    {availableTypes.map((t) => {
+                      const count = tabIncidents.filter((i) => i.type === t).length;
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => {
+                            setIncType(t);
+                            setVisibleCount(8);
+                          }}
+                          className={`rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset transition ${
+                            effectiveType === t
+                              ? 'bg-navy-900 text-white ring-navy-900'
+                              : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50'
+                          }`}
+                        >
+                          {TYPE_LABEL[t]} ({count})
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {filteredIncidents.length === 0 ? (
                   <p className="rounded-xl bg-white p-4 text-center text-sm text-slate-500 ring-1 ring-slate-200">
-                    ขณะนี้ไม่มีเหตุการณ์
+                    {incTab === 'active' ? 'ขณะนี้ไม่มีเหตุการณ์ที่กำลังดำเนินการ' : 'ไม่มีเหตุการณ์ที่ปิดงานใน 14 วันที่ผ่านมา'}
                   </p>
                 ) : (
-                  <ul className="stagger grid gap-2 lg:grid-cols-2">
-                    {incidents.slice(0, 8).map((i) => (
-                      <IncidentRow key={i.id} i={i} onOpen={setDetail} />
-                    ))}
-                  </ul>
+                  <>
+                    <ul className="stagger grid gap-2 lg:grid-cols-2">
+                      {shownIncidents.map((i) => (
+                        <IncidentRow key={i.id} i={i} onOpen={setDetail} />
+                      ))}
+                    </ul>
+                    {remainingCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setVisibleCount((c) => c + 12)}
+                        className="mt-2.5 w-full rounded-xl bg-white py-2.5 text-center text-sm font-medium text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50"
+                      >
+                        ดูเพิ่มเติม (เหลืออีก {remainingCount} รายการ)
+                      </button>
+                    )}
+                  </>
                 )}
               </section>
             )}
@@ -674,6 +773,13 @@ export default function PublicDashboard({
   );
 }
 
+function shortSource(source: string) {
+  if (source.includes('ThaiWater')) return 'ThaiWater';
+  if (source.includes('FIRMS') || source.includes('ดาวเทียม')) return 'ดาวเทียม';
+  if (source.includes('ประชาชน')) return 'ประชาชนแจ้ง';
+  return source;
+}
+
 function IncidentRow({ i, onOpen }: { i: Incident; onOpen: (i: Incident) => void }) {
   const Icon = TYPE_ICON[i.type];
   return (
@@ -686,8 +792,8 @@ function IncidentRow({ i, onOpen }: { i: Incident; onOpen: (i: Incident) => void
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-slate-900">{i.title}</p>
-        <p className="text-xs text-slate-500">
-          ต.{i.subdistrict} · {formatTime(i.reportedAt)}
+        <p className="truncate text-xs text-slate-500">
+          ต.{i.subdistrict} · {formatSmartDateTime(i.reportedAt)} · {shortSource(i.source)}
         </p>
       </div>
       <StatusBadge status={i.status} />

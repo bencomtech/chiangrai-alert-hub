@@ -145,30 +145,55 @@ async function ingestThaiWater() {
     n++;
     const place = lvl !== 'low' ? nearestTambon(lat, lng) : null;
     if (place) {
-      const day = observed.toISOString().slice(0, 10);
-      const { district, tambon: sub } = place;
-      const res = await db.query(
-        `INSERT INTO incidents (type, title, district, subdistrict, lat, lng, risk_level, source, source_ref, description)
-         VALUES ('flood',$1,$2,$3,$4,$5,$6,'สถานีวัดระดับน้ำ ThaiWater',$7,$8)
-         ON CONFLICT (source_ref) DO NOTHING RETURNING id`,
-        [
-          `ระดับน้ำสูง ${name}`,
-          district,
-          sub,
-          lat,
-          lng,
-          lvl,
-          `thaiwater:${st.id}:${day}`,
-          `สถานี${name} ระดับน้ำ ${Number.isFinite(msl) ? msl.toFixed(2) : '-'} ม.รทก. อยู่ในระดับ${lvl === 'high' ? 'ล้นตลิ่ง' : 'น้ำมาก'} ควรแจ้งเตือนชุมชนริมน้ำ`,
-        ],
+      const thaiDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(
+        observed,
       );
-      created += res.rowCount ?? 0;
-      if (res.rowCount) {
-        await notifyOfficers(
-          district,
-          sub,
-          `🌊 ${lvl === 'high' ? 'น้ำล้นตลิ่ง' : 'ระดับน้ำสูง'}: สถานี${name} ต.${sub} อ.${district}`,
+      const { district, tambon: sub } = place;
+      const desc = `สถานี${name} ระดับน้ำ ${Number.isFinite(msl) ? msl.toFixed(2) : '-'} ม.รทก. อยู่ในระดับ${lvl === 'high' ? 'ล้นตลิ่ง' : 'น้ำมาก'} ควรแจ้งเตือนชุมชนริมน้ำ`;
+      const open = await db.query<{ id: string; risk_level: RiskLevel }>(
+        `SELECT id, risk_level FROM incidents
+         WHERE source_ref LIKE $1 AND status <> 'resolved'
+         ORDER BY reported_at DESC LIMIT 1`,
+        [`thaiwater:${st.id}:%`],
+      );
+      if (open.rows[0]) {
+        const escalated = open.rows[0].risk_level !== 'high' && lvl === 'high';
+        await db.query(
+          `UPDATE incidents SET risk_level = $1, description = $2 WHERE id = $3`,
+          [lvl, desc, open.rows[0].id],
         );
+        if (escalated) {
+          await notifyOfficers(
+            district,
+            sub,
+            `🌊 น้ำล้นตลิ่ง (ยกระดับ): สถานี${name} ต.${sub} อ.${district}`,
+          );
+        }
+      } else {
+        const res = await db.query(
+          `INSERT INTO incidents (type, title, district, subdistrict, lat, lng, risk_level, source, source_ref, description, reported_at)
+           VALUES ('flood',$1,$2,$3,$4,$5,$6,'สถานีวัดระดับน้ำ ThaiWater',$7,$8,$9)
+           ON CONFLICT (source_ref) DO NOTHING RETURNING id`,
+          [
+            `ระดับน้ำสูง ${name}`,
+            district,
+            sub,
+            lat,
+            lng,
+            lvl,
+            `thaiwater:${st.id}:${thaiDay}`,
+            desc,
+            observed.toISOString(),
+          ],
+        );
+        created += res.rowCount ?? 0;
+        if (res.rowCount) {
+          await notifyOfficers(
+            district,
+            sub,
+            `🌊 ${lvl === 'high' ? 'น้ำล้นตลิ่ง' : 'ระดับน้ำสูง'}: สถานี${name} ต.${sub} อ.${district}`,
+          );
+        }
       }
     }
   }

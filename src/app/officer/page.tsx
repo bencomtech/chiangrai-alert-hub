@@ -5,7 +5,7 @@ import { Camera, CheckCircle2, Clock, Hand, MapPin, X } from 'lucide-react';
 import IncidentDetailModal from '@/components/IncidentDetailModal';
 import { RiskBadge, StatusBadge, TYPE_ICON, TYPE_LABEL } from '@/components/StatusBadge';
 import { apiFetch, currentPosition, shrinkImage, usePolling } from '@/lib/client/api';
-import { formatDateTime, formatTime } from '@/lib/format';
+import { formatDateTime, formatSmartDateTime } from '@/lib/format';
 import type { Incident } from '@/types/incident';
 
 type Filter = 'pending' | 'mine' | 'resolved';
@@ -115,7 +115,7 @@ export default function OfficerPage() {
                     <span>{i.code}</span>
                     <span>{TYPE_LABEL[i.type]}</span>
                     <span className="flex items-center gap-1"><MapPin size={12} /> ต.{i.subdistrict}</span>
-                    <span className="flex items-center gap-1"><Clock size={12} /> {formatTime(i.reportedAt)}</span>
+                    <span className="flex items-center gap-1"><Clock size={12} /> {formatSmartDateTime(i.reportedAt)}</span>
                   </p>
                 </div>
                 <RiskBadge level={i.riskLevel} />

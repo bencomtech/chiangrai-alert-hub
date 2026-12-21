@@ -62,23 +62,32 @@ function toIncident(r: Row, userId?: string, owner: 'reporter' | 'assignee' = 'r
 }
 
 // Public/citizen view: unverified citizen reports stay hidden until an officer accepts them
-// (except the reporter's own), and free text, assignee and evidence photos are never exposed.
+// (except the reporter's own). Auto/system alerts and the reporter's own reports keep their
+// descriptions; other citizens' reports strip free text/photos and blur coordinates (~1 km).
+// Resolved incidents older than 14 days are omitted from the public feed (except the user's own).
 export async function listPublicIncidents(user: SessionUser | null): Promise<Incident[]> {
   const { rows } = await db.query<Row>(
-    `${SELECT} WHERE (i.reported_by IS NULL OR i.status <> 'pending' OR i.reported_by = $1)
+    `${SELECT}
+     WHERE (i.reported_by IS NULL OR i.status <> 'pending' OR i.reported_by = $1)
+       AND (i.status <> 'resolved' OR COALESCE(i.resolved_at, i.reported_at) > now() - interval '14 days' OR i.reported_by = $1)
      ORDER BY (i.status = 'resolved'), i.reported_at DESC LIMIT 200`,
     [user?.id ?? null],
   );
   // Citizen reports are blurred to ~1 km so a pin cannot reveal the reporter's home
   const blur = (n: number) => Math.round(n * 100) / 100;
-  return rows.map((r) => ({
-    ...toIncident(r, user?.id),
-    coordinates: (r.reported_by ? [blur(r.lat), blur(r.lng)] : [r.lat, r.lng]) as [number, number],
-    description: '',
-    assignedTo: '',
-    evidenceImage: undefined,
-    resolutionImage: undefined,
-  }));
+  return rows.map((r) => {
+    const base = toIncident(r, user?.id);
+    const isAuto = r.reported_by === null;
+    const isMine = !!base.mine;
+    return {
+      ...base,
+      coordinates: (!isAuto && !isMine ? [blur(r.lat), blur(r.lng)] : [r.lat, r.lng]) as [number, number],
+      description: isAuto || isMine ? base.description : '',
+      assignedTo: '',
+      evidenceImage: isMine ? base.evidenceImage : undefined,
+      resolutionImage: isMine ? base.resolutionImage : undefined,
+    };
+  });
 }
 
 export async function listIncidents(user: SessionUser): Promise<Incident[]> {
